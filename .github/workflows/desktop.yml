@@ -108,7 +108,8 @@ jobs:
             printf '#!/bin/sh\nexec sudo "$@"\n' | sudo tee /usr/local/bin/pkexec >/dev/null; sudo chmod +x /usr/local/bin/pkexec
             Xvfb :8 >/dev/null 2>&1 & export DISPLAY=:8; sleep 2
             app=./steadyhand-linux-x86_64.AppImage
-            $app & sleep 3
+            $app &
+            for i in 1 2 3 4 5 6 7 8 9 10; do sleep 1; if $app --status | grep '^Allow access'; then break; fi; done
             $app --status | grep '^Allow access'
             $app --toggle; sleep 4
             $app --quit

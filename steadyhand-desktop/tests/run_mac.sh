@@ -21,12 +21,14 @@ look() { echo "SEEN $1: $("$app" --status)"; osascript -e 'tell application "Sys
 shot() { screencapture -x s.png; sips -Z 900 -s format jpeg -s formatOptions 45 s.png --out s.jpg >/dev/null; echo "SHOT $1 $(base64 -i s.jpg | tr -d '\n')"; }
 "$app" & 
 sleep 4
-press 1; press 8; look "on, auto 2 s"
-sleep 5; press 8; look "auto-click, no practice, key C"
-"$app" --status | grep -q 'auto-click Off' || "$app" --auto-click
-choose 'Practice tremor: Severe' >/dev/null; sleep 4; look "practice, no auto-click"; press 8; look "key C"
-"$app" --status | grep -q 'auto-click Off' && "$app" --auto-click
-shot before; sleep 5; look "practice and auto-click"; press 8; look "key C"; shot after
+where() { osascript -l JavaScript -e 'ObjC.import("CoreGraphics"); var p=$.CGEventGetLocation($.CGEventCreate(null)); "SEEN   cursor " + p.x + "," + p.y + " button down hid " + $.CGEventSourceButtonState(1,0) + " session " + $.CGEventSourceButtonState(0,0)'; }
+where
+press 1; press 8; look "on, auto 2 s"; where
+choose 'Practice tremor: Severe' >/dev/null; sleep 5; look "practice"; where
+press 8; look "key C"; where; shot after
+osascript -e 'tell application "System Events" to get value of attribute "AXFocusedUIElement" of process "SteadyHand"' 2>&1 | sed 's/^/SEEN   focus /'
+press 8; look "key C again"
+press 1; look "key S"
 exit 1
 export DYLD_FRAMEWORK_PATH=$PWD/installed/SteadyHand.app/Contents/Frameworks
 export QT_PLUGIN_PATH=$PWD/installed/SteadyHand.app/Contents/PlugIns
