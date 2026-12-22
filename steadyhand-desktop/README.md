@@ -46,6 +46,7 @@ If SteadyHand ever crashes, the system goes back to the normal pointer by itself
 
 ## Limits
 
+- **Mac:** the shortcuts do not work while a menu is open, because macOS holds them back. Close the menu first.
 - **Linux:** mice, trackballs and pointing sticks only. Trackpads pass through unchanged.
 - **Linux:** tremor size is counted in mouse steps, because the desktop applies its pointer speed later. It equals screen pixels only when acceleration is off. Games are steadied too, so turn it off for those.
 - **Linux:** if your mouse is set to left-handed, auto-click presses the wrong button.
@@ -53,6 +54,21 @@ If SteadyHand ever crashes, the system goes back to the normal pointer by itself
 - It is an assistive tool, not a medical device. It has been tested with simulated tremor, not yet with people who have one.
 
 ## What has been tested
+
+GitHub's Mac and Linux machines install the finished downloads and play a shaking hand (4.8 Hz) into the system's own mouse input. The hand then clicks eight targets, 28 pixels wide, in another program.
+
+| | Targets hit without | Targets hit with | Tremor removed |
+| --- | --- | --- | --- |
+| macOS 15 and 26, Apple silicon | 3 of 8 | 8 of 8 | 97–98% |
+| macOS 15, Intel | 3 of 8 | 7 of 8 | 60% |
+| Ubuntu 24.04, X11 | 3 of 8 | 8 of 8 | 97–98% |
+| Ubuntu 24.04, Wayland (Sway) | 3 of 8 | 8 of 8 | 88–89% |
+
+These are results of one run and differ a little each time. The Intel test machine is slow and often stalls. Stalled Mac runs are repeated, up to three times.
+
+The same tests check that auto-click clicks once and only once, that the shortcuts work (Mac and X11), that switching off gives back the untouched mouse, and that the mouse still works after the app is killed.
+
+Not tested yet: a physical mouse or trackpad on either system, a person with tremor, GNOME and KDE desktops, the password prompt on Linux, the first-start messages on a Mac, macOS 12 to 14, and running the ARM build for Linux.
 
 ## Build
 

@@ -346,7 +346,7 @@ private:
     void rejoin() {
         const Position to = session_.cursor();
         post(newEvent(movementType(), {to.x > 0 ? to.x - 1 : to.x + 1, to.y}, button_));
-        std::this_thread::sleep_for(std::chrono::milliseconds(10));  // two at once would count as none
+        std::this_thread::sleep_for(std::chrono::milliseconds(40));  // two at once would count as none
         post(newEvent(movementType(), to, button_));
     }
 
