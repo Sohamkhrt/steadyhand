@@ -23,6 +23,8 @@ constexpr double kPublishEveryS = 1 / 30.0;
 constexpr double kCheckEveryS = 1;
 /** With no event from the hand for this long, the steadied cursor finishes its path by itself, s. */
 constexpr double kHandRestsAfterS = 0.02;
+/** After this long without the hand, tell the system that the hand is where the cursor is, s. */
+constexpr double kRejoinAfterS = 0.3;
 /** How long after the last event the cursor is sure to be where that event put it, s. */
 constexpr double kSettledAfterS = 0.05;
 /** The cursor is "somewhere else" beyond this distance; smaller differences are rounding. */
@@ -183,6 +185,7 @@ private:
 
     void setTap(bool on) {
         if (tap_) {
+            rejoin();
             CGEventTapEnable(tap_, false);
             CFMachPortInvalidate(tap_);
             CFRelease(tap_);
@@ -330,10 +333,18 @@ private:
                 const CGEventRef e = newEvent(movementType(), lastEvent_, button_);  // moved to the cursor in the tap
                 setDifference(e, before);
                 post(e);
+            } else if (now() - handAt_ >= kRejoinAfterS) {
+                rejoin();
             }
         }
         schedule();
         if (now() - publishedAt_ >= kPublishEveryS) publish();
+    }
+
+    /** Moves the system's idea of the hand to the cursor, so that the cursor does not jump when we stop. */
+    void rejoin() {
+        const Position to = session_.cursor();
+        if ((lastEvent_.x != to.x || lastEvent_.y != to.y) && awaited_ == 0) post(newEvent(movementType(), to, button_));
     }
 
     CGEventType movementType() const {

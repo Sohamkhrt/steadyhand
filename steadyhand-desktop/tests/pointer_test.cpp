@@ -4,6 +4,8 @@
  *
  * Usage: pointer_test <SteadyHand program> steady|auto
  * SteadyHand must be running and off. The desktop's mouse acceleration must be off.
+ * Exit code 3 means that a check failed, but the machine stalled so long that it played a
+ * different hand than intended, so the run says nothing.
  */
 #include <QApplication>
 #include <QCursor>
@@ -282,5 +284,6 @@ int main(int argc, char** argv) {
     check(app("status") == "SteadyHand is not running", "and it is gone");
     std::printf("longest pause in the hand: %.0f ms\n", longestPause * 1000);
     std::printf(failures ? "%d FAILED\n" : "all passed\n", failures);
+    if (failures && longestPause > 0.06) return 3;
     return failures != 0;
 }

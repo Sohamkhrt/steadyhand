@@ -11,8 +11,18 @@ tar xf "$3"
 app=$PWD/installed/SteadyHand.app/Contents/MacOS/SteadyHand
 sw_vers -productVersion
 uname -m
-"$app" &
-sleep 4
-screencapture -x window.png || true
-DYLD_FRAMEWORK_PATH=$PWD/installed/SteadyHand.app/Contents/Frameworks \
-QT_PLUGIN_PATH=$PWD/installed/SteadyHand.app/Contents/PlugIns build/pointer_test "$app" "$1"
+export DYLD_FRAMEWORK_PATH=$PWD/installed/SteadyHand.app/Contents/Frameworks
+export QT_PLUGIN_PATH=$PWD/installed/SteadyHand.app/Contents/PlugIns
+for attempt in 1 2 3; do
+    defaults delete io.github.sohamkhrt.SteadyHand 2>/dev/null || true
+    "$app" &
+    sleep 4
+    screencapture -x window.png || true
+    result=0
+    build/pointer_test "$app" "$1" || result=$?
+    [ $result = 3 ] || break
+    echo "The machine stalled during attempt $attempt."
+    "$app" --quit || true
+    sleep 1
+done
+exit $result

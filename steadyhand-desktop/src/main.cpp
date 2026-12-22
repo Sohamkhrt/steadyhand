@@ -37,6 +37,7 @@ int main(int argc, char** argv) {
     app.setApplicationName("SteadyHand");
     app.setApplicationVersion(STEADYHAND_VERSION);
     app.setOrganizationName("SteadyHand");
+    app.setOrganizationDomain("sohamkhrt.github.io");
     app.setDesktopFileName("steadyhand");
     app.setQuitOnLastWindowClosed(false);
     app.setWindowIcon(QIcon(":/steadyhand.png"));
