@@ -246,6 +246,31 @@ button.quiet:hover:not(:disabled) {
   outline: 3px solid var(--ink);
 }
 
+.check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--control-height);
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.check input {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  accent-color: var(--primary);
+  cursor: pointer;
+}
+
+.check small {
+  display: block;
+  color: var(--muted);
+  font-size: 0.83rem;
+}
+
 .slider {
   display: grid;
   grid-template-columns: 1fr auto;
@@ -633,6 +658,27 @@ figcaption span {
 .actions .primary {
   flex: 1;
   min-height: 48px;
+}
+
+/* Keeps the controls on one line on common laptop widths. */
+@media (max-width: 1600px) and (min-width: 1001px) {
+  .control-group {
+    gap: 13px;
+  }
+
+  .control-group .quiet {
+    padding: 0;
+  }
+
+  .segments span {
+    padding-inline: 9px;
+  }
+
+  .slider {
+    flex-basis: 118px;
+    min-width: 118px;
+    gap: 0 6px;
+  }
 }
 
 @media (max-width: 1280px) {

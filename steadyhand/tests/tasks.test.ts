@@ -23,6 +23,12 @@ describe('spiral geometry', () => {
       expect(n.deviation).toBeCloseTo(0, 6);
     }
   });
+  it('resting near the centre counts as close to the spiral, at any angle', () => {
+    for (let a = 0; a < 2 * Math.PI; a += 0.3) {
+      const p = { x: 300 + 3 * Math.cos(a), y: 300 + 3 * Math.sin(a) };
+      expect(Math.abs(TEMPLATE.nearest(p).deviation)).toBeLessThan(3.001);
+    }
+  });
   it('progress needs the path to be followed, not skipped', () => {
     const p = new SpiralProgress(TEMPLATE);
     p.update(TEMPLATE.pointAt(MAX_THETA - 0.1));

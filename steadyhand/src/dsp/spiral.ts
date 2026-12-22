@@ -47,7 +47,9 @@ export class SpiralTemplate {
     if (phi < 0) phi += 2 * Math.PI;
     const arm = Math.max(0, Math.min(TURNS - 1, Math.round((r / this.b - phi) / (2 * Math.PI))));
     const theta = phi + arm * 2 * Math.PI;
-    return { theta, deviation: r - this.b * theta };
+    const deviation = r - this.b * theta;
+    // The spiral starts at the centre, so resting there is on the spiral at any angle.
+    return r < Math.abs(deviation) ? { theta: 0, deviation: r } : { theta, deviation };
   }
 }
 

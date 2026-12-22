@@ -4,7 +4,7 @@ import type { Side, Target, TargetTask } from '../engine/targetTask';
 import type { TraceTask } from '../engine/traceTask';
 import { useStagePointer } from '../engine/useStagePointer';
 import { Canvas } from './Canvas';
-import { drawCursor, drawTrail, strokePath } from './drawing';
+import { drawCursor, drawDwellRing, drawTrail, strokePath } from './drawing';
 import { percent, px, seconds, times } from './format';
 import type { Palette } from './theme';
 
@@ -23,7 +23,7 @@ interface ComparePanelProps {
   layout: StageLayout | null;
   targets: TargetTask;
   trace: TraceTask;
-  handlers: RefObject<{ onPress: () => void; onRelease: () => void }>;
+  handlers: RefObject<{ onPress: () => void; onRelease: () => void; allowAutoClick: () => boolean }>;
   onSize?: (width: number, height: number) => void;
 }
 
@@ -70,7 +70,10 @@ export function ComparePanel({ side, engine, layout, targets, trace, handlers, o
 
       const c = engine.current;
       if (side === 'raw') drawCursor(ctx, c.rawX, c.rawY, side, palette);
-      else drawCursor(ctx, c.x, c.y, side, palette);
+      else {
+        drawDwellRing(ctx, c.x, c.y, engine.dwell.progress, palette);
+        drawCursor(ctx, c.x, c.y, side, palette);
+      }
     },
     [engine, side, targets, trace],
   );

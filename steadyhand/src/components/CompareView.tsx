@@ -60,7 +60,7 @@ export function CompareView({ engine }: { engine: SteadyEngine }) {
     [engine, targets, trace],
   );
 
-  const handlers = useRef({ onPress: () => {}, onRelease: () => {} });
+  const handlers = useRef({ onPress: () => {}, onRelease: () => {}, allowAutoClick: (): boolean => false });
   useEffect(() => {
     handlers.current = {
       onPress: () => {
@@ -71,6 +71,8 @@ export function CompareView({ engine }: { engine: SteadyEngine }) {
       onRelease: () => {
         if (layout) trace.end(layout.guide.y);
       },
+      // The line needs a drag, which a single click cannot do.
+      allowAutoClick: () => layout !== null && engine.current.y <= layout.traceTop,
     };
   }, [engine, layout, targets, trace]);
 
@@ -85,8 +87,10 @@ export function CompareView({ engine }: { engine: SteadyEngine }) {
     <main className="compare">
       <div className="task-line">
         <p>
-          Click the lit button, then press and drag along the line. Both cursors follow the same hand, and every click is
-          judged on both sides.
+          {engine.autoClick
+            ? 'Rest on the lit button for 2 seconds to click it. Tracing the line still needs a press and drag.'
+            : 'Click the lit button, then press and drag along the line.'}{' '}
+          Both cursors follow the same hand, and every click is judged on both sides.
         </p>
         <button type="button" className="quiet" onClick={restart}>
           Clear scores

@@ -49,6 +49,28 @@ export function drawTrail(ctx: CanvasRenderingContext2D, trail: readonly EngineS
   ctx.restore();
 }
 
+/** Fills around the steadied cursor while it rests, then the auto-click happens. */
+export function drawDwellRing(ctx: CanvasRenderingContext2D, x: number, y: number, progress: number, palette: Palette): void {
+  if (progress <= 0) return;
+  const radius = 22;
+  const top = -Math.PI / 2;
+  ctx.save();
+  // A dark band under the bright arc keeps it visible over a lit button.
+  ctx.strokeStyle = palette.cursorEdge;
+  ctx.globalAlpha = 0.8;
+  ctx.lineWidth = 9;
+  ctx.beginPath();
+  ctx.arc(x, y, radius, 0, 2 * Math.PI);
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+  ctx.strokeStyle = palette.filtered;
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.arc(x, y, radius, top, top + 2 * Math.PI * progress);
+  ctx.stroke();
+  ctx.restore();
+}
+
 export function drawCursor(ctx: CanvasRenderingContext2D, x: number, y: number, side: Side, palette: Palette): void {
   ctx.save();
   ctx.translate(x, y);

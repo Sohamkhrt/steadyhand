@@ -5,7 +5,7 @@ import type { SpiralPhase, SpiralTask } from '../engine/spiralTask';
 import { useEngineVersion } from '../engine/useEngineVersion';
 import { useStagePointer } from '../engine/useStagePointer';
 import { Canvas } from './Canvas';
-import { drawCursor, strokePath } from './drawing';
+import { drawCursor, drawDwellRing, strokePath } from './drawing';
 import { percent, px, times } from './format';
 import { SpectrumChart } from './SpectrumChart';
 import type { Palette } from './theme';
@@ -17,6 +17,11 @@ const STATUS: Record<SpiralPhase, string> = {
   done: 'Trace complete. Open the report, or click the centre dot to trace again.',
   'off-start': 'Start on the dot at the centre of the spiral.',
   'too-short': 'That trace was too short to measure. Follow at least one full turn.',
+};
+
+const AUTO_CLICK_STATUS: Partial<Record<SpiralPhase, string>> = {
+  ready: 'Rest on the centre dot for 2 seconds, then follow the spiral outward.',
+  done: 'Trace complete. Open the report, or rest on the centre dot to trace again.',
 };
 
 interface SpiralViewProps {
@@ -54,6 +59,8 @@ export function SpiralView({ engine, task, onReport }: SpiralViewProps) {
   const handlers = useRef({
     onPress: () => task.press(engine.current),
     onRelease: ({ pointerType }: { pointerType: string }) => task.release(engine.current.t, pointerType),
+    // A pause while tracing is not a wish to stop.
+    allowAutoClick: () => task.phase !== 'tracing',
   });
   useStagePointer(stage, engine, handlers);
 
@@ -88,6 +95,7 @@ export function SpiralView({ engine, task, onReport }: SpiralViewProps) {
       strokePath(ctx, task.x, task.y, palette.filtered, 3.5);
       const c = engine.current;
       drawCursor(ctx, c.rawX, c.rawY, 'raw', palette);
+      drawDwellRing(ctx, c.x, c.y, engine.dwell.progress, palette);
       drawCursor(ctx, c.x, c.y, 'filtered', palette);
     },
     [engine, task],
@@ -98,7 +106,7 @@ export function SpiralView({ engine, task, onReport }: SpiralViewProps) {
     <main className="spiral">
       <section className="spiral-stage" aria-label="Archimedes spiral">
         <p className={`status is-${task.phase}`} role="status">
-          {STATUS[task.phase]}
+          {(engine.autoClick && AUTO_CLICK_STATUS[task.phase]) || STATUS[task.phase]}
         </p>
         <div ref={stage} className="stage">
           <Canvas engine={engine} draw={draw} className="stage-canvas" />

@@ -1,9 +1,12 @@
 import { useEffect, type RefObject } from 'react';
+import { SAMPLE_RATE } from '../dsp/pipeline';
 import type { SteadyEngine } from './steadyEngine';
 
 interface StageHandlers {
   onPress?: () => void;
   onRelease?: (kind: { pointerType: string }) => void;
+  /** False where a resting cursor should not click, for example in the middle of a trace. */
+  allowAutoClick?: () => boolean;
 }
 
 /**
@@ -12,6 +15,9 @@ interface StageHandlers {
  * Uses `pointerrawupdate` where the browser has it (full device rate, not limited to
  * display frames) and coalesced `pointermove` events everywhere. Both carry timestamps on
  * the performance.now() clock, and the engine drops duplicates.
+ *
+ * With auto-click on, a rest of the steadied cursor runs the same press and release
+ * handlers as a real click. A real press, scrolling or leaving the stage cancels the wait.
  */
 export function useStagePointer(ref: RefObject<HTMLElement | null>, engine: SteadyEngine, handlers: RefObject<StageHandlers>): void {
   useEffect(() => {
@@ -25,6 +31,8 @@ export function useStagePointer(ref: RefObject<HTMLElement | null>, engine: Stea
       return { x: e.clientX - r.left - el.clientLeft, y: e.clientY - r.top - el.clientTop };
     };
 
+    const cancelAutoClick = () => engine.dwell.cancel(engine.current);
+
     const move = (event: Event) => {
       const e = event as PointerEvent;
       if (!e.isPrimary) return;
@@ -32,6 +40,7 @@ export function useStagePointer(ref: RefObject<HTMLElement | null>, engine: Stea
         inside = true;
         const p = local(e);
         engine.jumpTo(p.x, p.y);
+        cancelAutoClick();
       }
       const batch = e.getCoalescedEvents?.() ?? [];
       for (const c of batch.length ? batch : [e]) {
@@ -52,6 +61,7 @@ export function useStagePointer(ref: RefObject<HTMLElement | null>, engine: Stea
       activePointer = e.pointerId;
       el.setPointerCapture(e.pointerId);
       engine.advanceTo(performance.now());
+      cancelAutoClick();
       handlers.current?.onPress?.();
       engine.notify();
     };
@@ -66,7 +76,20 @@ export function useStagePointer(ref: RefObject<HTMLElement | null>, engine: Stea
 
     const leave = () => {
       inside = false;
+      cancelAutoClick();
     };
+
+    const stopSampling = engine.onSample((s) => {
+      if (!engine.autoClick || !inside) return;
+      if (activePointer !== null || handlers.current?.allowAutoClick?.() === false) {
+        cancelAutoClick();
+        return;
+      }
+      if (!engine.dwell.advance(s, 1 / SAMPLE_RATE)) return;
+      handlers.current?.onPress?.();
+      handlers.current?.onRelease?.({ pointerType: 'auto' });
+      engine.notify();
+    });
 
     // Chrome reports pointerrawupdate positions in the top page's coordinates inside an
     // iframe, so embedded pages rely on coalesced pointermove events alone.
@@ -76,6 +99,7 @@ export function useStagePointer(ref: RefObject<HTMLElement | null>, engine: Stea
     el.addEventListener('pointerup', up);
     el.addEventListener('pointercancel', up);
     el.addEventListener('pointerleave', leave);
+    el.addEventListener('wheel', cancelAutoClick, { passive: true });
     return () => {
       el.removeEventListener('pointerrawupdate', move);
       el.removeEventListener('pointermove', move);
@@ -83,6 +107,9 @@ export function useStagePointer(ref: RefObject<HTMLElement | null>, engine: Stea
       el.removeEventListener('pointerup', up);
       el.removeEventListener('pointercancel', up);
       el.removeEventListener('pointerleave', leave);
+      el.removeEventListener('wheel', cancelAutoClick);
+      stopSampling();
+      cancelAutoClick();
     };
   }, [ref, engine, handlers]);
 }

@@ -95,6 +95,13 @@ export function ControlBar({ engine }: { engine: SteadyEngine }) {
         >
           {advanced ? 'Use Steadiness' : 'Set Q and R'}
         </button>
+        <label className="check">
+          <input type="checkbox" checked={engine.autoClick} onChange={(e) => engine.setAutoClick(e.target.checked)} />
+          <span>
+            Auto-click
+            <small>after a 2 s rest</small>
+          </span>
+        </label>
       </fieldset>
     </div>
   );

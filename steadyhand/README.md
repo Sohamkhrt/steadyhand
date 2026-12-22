@@ -28,6 +28,17 @@ pointer events (+ simulated tremor)
 - **Biquads.** A notch at the tracked frequency, then a low-pass. Both fade out when no tremor is present, so a steady hand gets a nearly direct cursor.
 - **Spectrum.** x and y go through one complex FFT over the last 256 samples (2.13 s), zero-padded to 1024. Taking the FFT of the distance `sqrt(x² + y²)` would double the frequency of a straight-line tremor, so that is not used.
 
+## Auto-click
+
+Off when the page opens. When it is on, resting the steadied cursor for 2 seconds clicks once, for people who find pressing a button hard. It follows the same rules as the Windows app:
+
+- A ring fills around the steadied cursor during the wait.
+- Moving more than 14 px starts the wait again. A real press, scrolling or leaving the panel cancels it.
+- After a click, nothing happens until the cursor has moved 32 px, so one rest never clicks twice.
+- It clicks wherever the cursor rests, not only on buttons, so an auto-click can miss.
+- In the click test, an auto-click is judged at both cursors at the same instant, exactly like a real press. The steadied cursor decides when to click, because a shaking raw cursor does not stay still for 2 seconds.
+- In the spiral test it starts a trace but never stops one, so a pause does not end the test. The straight line needs a press and drag.
+
 ## What the numbers mean
 
 | Reading | Definition |
@@ -85,6 +96,7 @@ From `npm test`, using known hand paths plus the simulator's tremor at the defau
 | `steadyEngine.ts` | 120 Hz clock, pointer resampling, shared sample stream |
 | `useStagePointer.ts` | Pointer events to engine |
 | `useEngineVersion.ts` | React subscription to engine updates |
+| `dwellClicker.ts` | When a resting cursor should auto-click |
 | `targetTask.ts` | Click accuracy and settle time |
 | `traceTask.ts` | Line trace scoring |
 | `spiralTask.ts` | Spiral recording lifecycle |
@@ -110,5 +122,5 @@ From `npm test`, using known hand paths plus the simulator's tremor at the defau
 | `src/main.tsx`, `index.html` | Entry points |
 | `src/styles/tokens.css` | Colours, type steps and corner sizes, shared by CSS and canvas |
 | `src/styles/app.css`, `src/styles/report.css` | Screen styles; report and print styles |
-| `tests/*.test.ts`, `tests/helpers.ts` | 41 tests: FFT, biquad, full pipeline, tasks and export |
+| `tests/*.test.ts`, `tests/helpers.ts` | 49 tests: FFT, biquad, full pipeline, tasks, auto-click and export |
 | `vite.config.ts`, `tsconfig.json`, `package.json`, `package-lock.json`, `.gitignore` | Tooling |

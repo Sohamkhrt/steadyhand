@@ -1,5 +1,6 @@
 import { DEFAULT_STEADINESS, SAMPLE_RATE, TremorPipeline, tuningFor, type Analysis, type FilterTuning } from '../dsp/pipeline';
 import { TREMOR_PRESETS, TremorSimulator, type TremorSettings } from '../dsp/tremorSimulator';
+import { AUTO_CLICK_S, DwellClicker } from './dwellClicker';
 
 /** One processed sample in stage coordinates (CSS px from the stage's top-left corner). */
 export interface EngineSample {
@@ -41,6 +42,9 @@ export class SteadyEngine {
   current: EngineSample = { t: 0, rawX: 0, rawY: 0, x: 0, y: 0 };
   /** False until someone moves the pointer over a stage. */
   touched = false;
+  autoClick = false;
+  /** Times the rest before an auto-click. The stage under the pointer advances it. */
+  readonly dwell = new DwellClicker();
 
   private readonly simulator = new TremorSimulator(SAMPLE_RATE);
   private readonly sampleListeners = new Set<(s: EngineSample) => void>();
@@ -113,6 +117,12 @@ export class SteadyEngine {
   setTuning(tuning: FilterTuning): void {
     this.tuning = tuning;
     this.pipeline.setTuning(tuning);
+    this.notify();
+  }
+
+  setAutoClick(on: boolean): void {
+    this.autoClick = on;
+    this.dwell.setTime(on ? AUTO_CLICK_S : 0, this.current);
     this.notify();
   }
 
