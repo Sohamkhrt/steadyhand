@@ -22,7 +22,7 @@ constexpr double kPublishEveryS = 1 / 30.0;
 /** How often to check permission and the screens, s. */
 constexpr double kCheckEveryS = 1;
 /** With no event from the hand for this long, the steadied cursor finishes its path by itself, s. */
-constexpr double kHandRestsAfterS = 0.02;
+constexpr double kHandRestsAfterS = 0.035;
 /** How long after the last event the cursor is sure to be where that event put it, s. */
 constexpr double kSettledAfterS = 0.05;
 /** The cursor is "somewhere else" beyond this distance; smaller differences are rounding. */

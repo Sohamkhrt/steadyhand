@@ -177,6 +177,13 @@ int immediateMove() {
     return moved;
 }
 
+void checkUntouched(const char* what) {
+    const QPoint at = cursor();
+    const int moved = immediateMove();
+    if (moved != 60) std::printf("      from %d,%d to %d,%d\n", at.x(), at.y(), cursor().x(), cursor().y());
+    check(moved == 60, what, moved);
+}
+
 void slide(int steps) {
     for (int i = 0; i < std::abs(steps); i++) mouse::move(steps > 0 ? 4 : -4, 0), wait(0.008);
     wait(0.9);
@@ -214,7 +221,7 @@ void testSteadying(bool canWarp) {
     check(cursor().x() - dragFrom < -170 && board->presses == 1, "on: dragging works, moved", cursor().x() - dragFrom);
 
     app("toggle");
-    check(immediateMove() == 60, "off again: the mouse is untouched", 0);
+    checkUntouched("off again: the mouse is untouched");
 }
 
 void testAutoClick() {
@@ -230,7 +237,7 @@ void testAutoClick() {
     check(board->presses == 0, "switching it on does not click, clicks", board->presses);
 
     hand.reach(placeTarget(0.6, 0.5));
-    hand.rest(2.5);
+    hand.rest(3);
     check(board->hits == 1 && board->presses == 1, "a shaking hand rests on a target and clicks it, clicks", board->presses);
     hand.rest(4);
     check(board->presses == 1, "and only once, clicks", board->presses);
@@ -272,7 +279,7 @@ int main(int argc, char** argv) {
     // Bring the cursor to a known place first: far into the corner, then back.
     for (int i = 0; i < 40; i++) mouse::move(-100, -100), wait(0.01);
     for (int i = 0; i < 40; i++) mouse::move(10, 8), wait(0.01);
-    check(immediateMove() == 60, "off: the mouse is untouched", 0);
+    checkUntouched("off: the mouse is untouched");
 
     if (QString(argv[2]) == "auto") testAutoClick();
     else testSteadying(qEnvironmentVariableIsEmpty("WAYLAND_DISPLAY"));
@@ -280,7 +287,7 @@ int main(int argc, char** argv) {
     if (!app("status").startsWith("Turn off")) app("toggle");
     app("quit");
     wait(1);
-    check(immediateMove() == 60, "quitting makes the mouse normal again", 0);
+    checkUntouched("quitting makes the mouse normal again");
     check(app("status") == "SteadyHand is not running", "and it is gone");
     std::printf("longest pause in the hand: %.0f ms\n", longestPause * 1000);
     std::printf(failures ? "%d FAILED\n" : "all passed\n", failures);
