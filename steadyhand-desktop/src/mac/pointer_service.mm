@@ -21,6 +21,8 @@ constexpr int64_t kOurs = 0x57EAD1;
 constexpr double kPublishEveryS = 1 / 30.0;
 /** How often to check permission and the screens, s. */
 constexpr double kCheckEveryS = 1;
+/** How long after our last event the cursor is sure to be where we put it, s. */
+constexpr double kSettledAfterS = 0.05;
 /** The cursor is "somewhere else" beyond this distance; smaller differences are rounding. */
 constexpr double kElsewherePx = 1.5;
 
@@ -203,6 +205,7 @@ private:
         if (CGEventGetIntegerValueField(event, kCGEventSourceUserData) == kOurs) {
             lastEvent_ = at;
             if (awaited_ > 0) awaited_--;
+            postSeenAt_ = now();
             return event;
         }
         switch (type) {
@@ -211,10 +214,11 @@ private:
             case kCGEventRightMouseDragged:
             case kCGEventOtherMouseDragged: {
                 const Position hand = handMovement(event, at);
+                const bool placed = isPlaced(event, at);
                 lastEvent_ = lastHardware_ = at;
-                // Pens point at a place instead of moving by an amount. Games hide the cursor
-                // and read the mouse directly. Leave both alone.
-                if (isPen(event) || !cursorVisible()) {
+                // Pens and other programs point at a place instead of moving by an amount. Games
+                // hide the cursor and read the mouse directly. Leave them all alone.
+                if (placed || isPen(event) || !cursorVisible()) {
                     session_.cursorMovedTo(at);
                     return event;
                 }
@@ -263,6 +267,12 @@ private:
     CGEventRef atCursor(CGEventRef event) {
         CGEventSetLocation(event, toCG(session_.cursor()));
         return event;
+    }
+
+    /** True for a movement made by another program: it goes somewhere, but reports no difference. */
+    bool isPlaced(CGEventRef event, Position at) const {
+        return CGEventGetIntegerValueField(event, kCGMouseEventDeltaX) == 0 && CGEventGetIntegerValueField(event, kCGMouseEventDeltaY) == 0 &&
+               std::hypot(at.x - lastHardware_.x, at.y - lastHardware_.y) >= 2;
     }
 
     static bool isPen(CGEventRef event) {
@@ -314,7 +324,7 @@ private:
 
     /** Follows the cursor if another program moved it. */
     void adoptCursor() {
-        if (awaited_ > 0) return;  // our own movement is still on its way
+        if (awaited_ > 0 || now() - postSeenAt_ < kSettledAfterS) return;  // our own movement is still on its way
         const Position actual = systemCursor();
         if (std::hypot(actual.x - session_.cursor().x, actual.y - session_.cursor().y) < kElsewherePx) return;
         session_.cursorMovedTo(actual);
@@ -380,6 +390,7 @@ private:
     Position lastEvent_, lastHardware_;
     /** Events we posted that have not come past the tap yet. */
     int awaited_ = 0;
+    double postSeenAt_ = 0;
     int buttonsDown_ = 0;
     CGMouseButton button_ = kCGMouseButtonLeft;
     double publishedAt_ = 0;

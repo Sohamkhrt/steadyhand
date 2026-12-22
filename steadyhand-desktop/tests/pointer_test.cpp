@@ -27,6 +27,8 @@ namespace {
 
 constexpr int kTarget = 28, kClicks = 8;
 int failures = 0;
+/** The longest pause between two steps of the hand: a test machine that stalls plays a different hand. */
+double longestPause = 0;
 double playedHz = 0;  // the simulated rate wanders, so measure what was really played
 QString program;
 
@@ -86,7 +88,7 @@ struct Hand {
     double amplitude;
     steady::TremorSimulator tremor{120};
     steady::Point aim{}, sent{};
-    double next = seconds();
+    double next = seconds(), lastStep = 0;
     steady::TremorPipeline meter{steady::tuningFor(steady::kDefaultSteadiness)};
 
     void step() {
@@ -98,6 +100,9 @@ struct Hand {
         meter.process(sent.x, sent.y);
         if (meter.reading()) playedHz = meter.reading()->peakHz.value_or(0);
         next = std::fmax(next + 1 / 120.0, seconds() - 0.05);
+        const double t = seconds();
+        if (lastStep > 0) longestPause = std::fmax(longestPause, t - lastStep);
+        lastStep = t;
         waitUntil(next);
     }
 
@@ -153,8 +158,7 @@ int clickTargets(double amplitude) {
         mouse::left(true);
         hand.rest(0.1);
         mouse::left(false);
-        wait(0.03);
-        hand.next = seconds();
+        hand.rest(0.03);
         hits += board->hits;
     }
     return hits;
@@ -276,6 +280,7 @@ int main(int argc, char** argv) {
     wait(1);
     check(immediateMove() == 60, "quitting makes the mouse normal again", 0);
     check(app("status") == "SteadyHand is not running", "and it is gone");
+    std::printf("longest pause in the hand: %.0f ms\n", longestPause * 1000);
     std::printf(failures ? "%d FAILED\n" : "all passed\n", failures);
     return failures != 0;
 }
