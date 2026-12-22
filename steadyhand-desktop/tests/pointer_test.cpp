@@ -81,14 +81,6 @@ void wait(double s) { waitUntil(seconds() + s); }
 
 QPoint cursor() { return QCursor::pos(); }
 
-QString app(const QString& command) {
-    QProcess p;
-    p.start(program, {"--" + command});
-    while (p.state() != QProcess::NotRunning) wait(0.02);
-    wait(0.3);
-    return QString::fromUtf8(p.readAllStandardOutput()).trimmed();
-}
-
 /** A hand that shakes around the place it aims for, 120 times a second. */
 struct Hand {
     double amplitude;
@@ -132,6 +124,15 @@ struct Hand {
         rest(0.17);
     }
 };
+
+/** Runs a SteadyHand command and returns what it prints. The hand, if any, goes on shaking. */
+QString app(const QString& command, Hand* hand = nullptr) {
+    QProcess p;
+    p.start(program, {"--" + command});
+    const double end = seconds() + 0.3;
+    while (p.state() != QProcess::NotRunning || seconds() < end) hand ? hand->step() : wait(0.01);
+    return QString::fromUtf8(p.readAllStandardOutput()).trimmed();
+}
 
 QPoint placeTarget(double x, double y) {
     const QPoint centre(screen.left() + int(x * screen.width()), screen.top() + int(y * screen.height()));
@@ -217,10 +218,8 @@ void testAutoClick() {
     hand.rest(3);
     check(board->presses == 0, "auto-click is off by default, clicks", board->presses);
 
-    app("auto-click");
-    hand.next = seconds();
-    check(app("status").contains("auto-click 2 s"), "it switches on at 2 s");
-    hand.next = seconds();
+    app("auto-click", &hand);
+    check(app("status", &hand).contains("auto-click 2 s"), "it switches on at 2 s");
     hand.rest(3);
     check(board->presses == 0, "switching it on does not click, clicks", board->presses);
 
@@ -238,8 +237,7 @@ void testAutoClick() {
     hand.rest(3);
     check(board->presses == before + 1, "pressing the button yourself is not doubled, clicks", board->presses - before);
 
-    app("auto-click");
-    hand.next = seconds();
+    app("auto-click", &hand);
     hand.reach(placeTarget(0.6, 0.3));
     hand.rest(3);
     check(board->presses == 0, "it switches off, clicks", board->presses);

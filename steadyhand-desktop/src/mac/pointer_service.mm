@@ -10,8 +10,9 @@
 #include <thread>
 #include <vector>
 
-using steady::Point;
-using steady::Rect;
+// Apple's headers have a Position and a Bounds of their own.
+using Position = steady::Point;
+using Bounds = steady::Rect;
 
 namespace {
 
@@ -27,12 +28,12 @@ double now() {
     return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
 }
 
-Point toPoint(CGPoint p) { return {p.x, p.y}; }
-CGPoint toCG(Point p) { return CGPointMake(p.x, p.y); }
+Position toPoint(CGPoint p) { return {p.x, p.y}; }
+CGPoint toCG(Position p) { return CGPointMake(p.x, p.y); }
 
-Point systemCursor() {
+Position systemCursor() {
     const CGEventRef e = CGEventCreate(nullptr);
-    const Point p = toPoint(CGEventGetLocation(e));
+    const Position p = toPoint(CGEventGetLocation(e));
     CFRelease(e);
     return p;
 }
@@ -198,7 +199,7 @@ private:
             if (tap_ && mayControlMouse()) CGEventTapEnable(tap_, true);
             return event;
         }
-        const Point at = toPoint(CGEventGetLocation(event));
+        const Position at = toPoint(CGEventGetLocation(event));
         if (CGEventGetIntegerValueField(event, kCGEventSourceUserData) == kOurs) {
             lastEvent_ = at;
             if (awaited_ > 0) awaited_--;
@@ -209,7 +210,7 @@ private:
             case kCGEventLeftMouseDragged:
             case kCGEventRightMouseDragged:
             case kCGEventOtherMouseDragged: {
-                const Point hand = handMovement(event, at);
+                const Position hand = handMovement(event, at);
                 lastEvent_ = lastHardware_ = at;
                 // Pens point at a place instead of moving by an amount. Games hide the cursor
                 // and read the mouse directly. Leave both alone.
@@ -248,7 +249,7 @@ private:
      * own difference includes our jumps; the location does not. At a screen edge the location
      * stops but the difference goes on, and a tremor must not lose half of each swing there.
      */
-    Point handMovement(CGEventRef event, Point at) const {
+    Position handMovement(CGEventRef event, Position at) const {
         const auto axis = [&](CGEventField field, double location, double last, double lastHardware) {
             const double byLocation = location - last;
             const double byDifference = CGEventGetDoubleValueField(event, field) - (last - lastHardware);
@@ -279,10 +280,10 @@ private:
     void tick() {
         if (!tap_) return;
         adoptCursor();
-        const Point before = session_.cursor();
+        const Position before = session_.cursor();
         const auto step = session_.advance(now());
         if (step) {
-            const Point to = step->cursor;
+            const Position to = step->cursor;
             if ((to.x != before.x || to.y != before.y) && cursorVisible()) post(movementType(), to, to.x - before.x, to.y - before.y);
             if (step->click && cursorVisible()) {
                 post(kCGEventLeftMouseDown, to);
@@ -299,7 +300,7 @@ private:
         return button_ == kCGMouseButtonRight ? kCGEventRightMouseDragged : kCGEventOtherMouseDragged;
     }
 
-    void post(CGEventType type, Point at, double dx = 0, double dy = 0) {
+    void post(CGEventType type, Position at, double dx = 0, double dy = 0) {
         const bool click = type == kCGEventLeftMouseDown || type == kCGEventLeftMouseUp;
         const CGEventRef e = CGEventCreateMouseEvent(source_, type, toCG(at), click ? kCGMouseButtonLeft : button_);
         CGEventSetIntegerValueField(e, kCGEventSourceUserData, kOurs);
@@ -314,7 +315,7 @@ private:
     /** Follows the cursor if another program moved it. */
     void adoptCursor() {
         if (awaited_ > 0) return;  // our own movement is still on its way
-        const Point actual = systemCursor();
+        const Position actual = systemCursor();
         if (std::hypot(actual.x - session_.cursor().x, actual.y - session_.cursor().y) < kElsewherePx) return;
         session_.cursorMovedTo(actual);
         lastEvent_ = actual;
@@ -337,10 +338,10 @@ private:
         }
     }
 
-    Rect screenAt(Point p) const {
-        Rect nearest{-1e9, -1e9, 1e9, 1e9};
+    Bounds screenAt(Position p) const {
+        Bounds nearest{-1e9, -1e9, 1e9, 1e9};
         double best = INFINITY;
-        for (const Rect& r : screens_) {
+        for (const Bounds& r : screens_) {
             const double d = std::hypot(p.x - std::clamp(p.x, r.left, r.right - 1), p.y - std::clamp(p.y, r.top, r.bottom - 1));
             if (d < best) {
                 best = d;
@@ -372,11 +373,11 @@ private:
     CGEventSourceRef source_ = nullptr;
     CFMachPortRef tap_ = nullptr;
     PointerSettings settings_;
-    std::vector<Rect> screens_;
-    Session session_{[this](Point p) { return screenAt(p); }};
+    std::vector<Bounds> screens_;
+    Session session_{[this](Position p) { return screenAt(p); }};
     bool allowed_ = false, checked_ = false, failed_ = false;
     /** Where the last event of any kind, and the last one from the hand, happened. */
-    Point lastEvent_, lastHardware_;
+    Position lastEvent_, lastHardware_;
     /** Events we posted that have not come past the tap yet. */
     int awaited_ = 0;
     int buttonsDown_ = 0;

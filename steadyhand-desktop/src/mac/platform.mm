@@ -22,7 +22,7 @@ std::string platform::accessHint() { return "Turn it on in Settings, under Acces
 bool platform::cursorPositionKnown() { return true; }
 
 void platform::keepOnTop(QWidget* overlay) {
-    NSWindow* window = reinterpret_cast<NSView*>(overlay->winId()).window;
+    NSWindow* window = ((__bridge NSView*)reinterpret_cast<void*>(overlay->winId())).window;
     window.level = NSScreenSaverWindowLevel;
     window.collectionBehavior = NSWindowCollectionBehaviorCanJoinAllSpaces | NSWindowCollectionBehaviorFullScreenAuxiliary |
                                 NSWindowCollectionBehaviorStationary | NSWindowCollectionBehaviorIgnoresCycle;
