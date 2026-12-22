@@ -1,8 +1,11 @@
 # Builds steadyhand-site and publishes it to GitHub Pages.
-# Runs only when started by hand from the Actions tab. First set Settings > Pages > Source to GitHub Actions.
+# Runs when the site changes on main, or by hand from the Actions tab.
 name: Deploy landing page
 
 on:
+  push:
+    branches: ['main']
+    paths: ['steadyhand-site/**', '.github/workflows/deploy-site.yml']
   workflow_dispatch:
 
 # Sets the GITHUB_TOKEN permissions to allow deployment to GitHub Pages

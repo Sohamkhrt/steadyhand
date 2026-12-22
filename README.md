@@ -2,6 +2,8 @@
 
 A cursor that cancels hand tremor in real time, and measures the tremor it removes. For people with Parkinson's disease and essential tremor. Everything runs on the user's own device: no server, no account, no API keys.
 
+**[Website and downloads](https://sohamkhrt.github.io/steadyhand/)** · **[Open the web app](https://sohamkhrt.github.io/steadyhand/app/)**
+
 ![The SteadyHand Windows app](steadyhand-windows/screenshot.png)
 
 ## What is here

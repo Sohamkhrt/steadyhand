@@ -2,15 +2,11 @@
 
 A static site: the pitch, a live demo, the Windows install sheet, both downloads and the web app at `app/`. It needs no server, keys or settings.
 
-## Put it online
+## Where it is published
 
-Nothing has been published yet. Pick one.
+[sohamkhrt.github.io/steadyhand](https://sohamkhrt.github.io/steadyhand/), on GitHub Pages. Every push to `main` that changes this folder publishes it again (`.github/workflows/deploy-site.yml`).
 
-**Vercel, without Git.** Go to [vercel.com/drop](https://vercel.com/drop) and drop `steadyhand-site.zip` on it. Sign in first, or claim the site before the countdown ends, to keep it online.
-
-**Vercel, from GitHub.** Import the repository. Set Root Directory to `steadyhand-site`. Vercel recognises Vite and needs nothing else.
-
-**GitHub Pages.** In the repository's Settings, Pages, set Source to **GitHub Actions**. Then open the Actions tab and run **Deploy landing page** (`.github/workflows/deploy-site.yml`).
+To host it on Vercel instead, import the repository and set Root Directory to `steadyhand-site`.
 
 The "Source code" link in the footer comes from `src/links.ts`.
 
