@@ -23,6 +23,7 @@ for (const file of [
   'dsp/ringBuffer.ts',
   'dsp/spiral.ts',
   'dsp/tremorSimulator.ts',
+  'engine/dwellClicker.ts',
   'engine/steadyEngine.ts',
   'engine/targetTask.ts',
 ])
