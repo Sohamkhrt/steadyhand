@@ -1,5 +1,7 @@
 /** Sends pointer and mouse events to the page at the steadied position. */
 
+import type { OpenTab } from '../shared/messages';
+
 export interface Point {
   x: number;
   y: number;
@@ -57,6 +59,23 @@ export function send(
   // A cancelled pointerdown suppresses the matching mouse events, as it does natively.
   if (kind === 'down' && !pointerOk) return false;
   return target.dispatchEvent(new MouseEvent(`mouse${kind}`, { ...base, detail }));
+}
+
+/**
+ * Without a recent real press, the browser blocks links that open a new tab. This lets the
+ * page handle the click first, then opens the tab through the extension's worker.
+ */
+export function openBlockedTab(link: HTMLAnchorElement): () => void {
+  const opensTab = link.target !== '' && !['_self', '_parent', '_top'].includes(link.target.toLowerCase());
+  if (!opensTab || navigator.userActivation?.isActive || !/^https?:$/.test(link.protocol)) return () => {};
+  const listener = (e: Event) => {
+    if (e.defaultPrevented) return;
+    e.preventDefault();
+    const message: OpenTab = { openTab: link.href };
+    chrome.runtime.sendMessage(message).catch(() => {});
+  };
+  window.addEventListener('click', listener);
+  return () => window.removeEventListener('click', listener);
 }
 
 export function sendClick(target: Element, at: Point, native: MouseEvent, count: number): void {

@@ -32,6 +32,7 @@ export function runSteadier(options: { ignorePause?: boolean } = {}): PointerSte
   const apply = () => {
     if (!state) return;
     steadier.engine.setSteadiness(state.steadiness);
+    steadier.setAutoClick(state.autoClick);
     steadier.setPracticeTremor(tremorFor(state.practiceTremor));
     const wanted = state.enabled && (options.ignorePause || !state.pausedSites.includes(site));
     if (wanted && !steadier.active) steadier.start();

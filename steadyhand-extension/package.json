@@ -1,7 +1,7 @@
 {
   "name": "steadyhand-extension",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "type": "module",
   "description": "Browser extension that cancels hand tremor out of pointer movement on web pages.",
   "scripts": {

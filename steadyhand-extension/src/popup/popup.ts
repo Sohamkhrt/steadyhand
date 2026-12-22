@@ -1,6 +1,7 @@
 import { runSteadier } from '../content/controller';
 import { TREMOR_PRESETS, type TremorPreset } from '../core/dsp/tremorSimulator';
 import type { SiteReply } from '../shared/messages';
+import { autoClickChoices } from '../shared/autoClick';
 import { describe } from '../shared/reading';
 import { loadState, onStateChange, saveSession, saveSettings } from '../shared/settings';
 import { drawTrace } from '../shared/trace';
@@ -30,7 +31,9 @@ async function main(): Promise<void> {
 
   for (const p of TREMOR_PRESETS) practice.add(new Option(p.amplitudePx ? `${p.label}, ${p.frequencyHz} Hz` : p.label, p.id));
 
+  const showAutoClick = autoClickChoices($('auto-click'));
   const render = () => {
+    showAutoClick(state.autoClick);
     enabled.checked = state.enabled;
     steadiness.value = String(state.steadiness);
     $('steadiness-value').textContent = String(state.steadiness);
@@ -49,8 +52,9 @@ async function main(): Promise<void> {
     reading.replaceChildren(strong, detail);
   };
 
-  $('site-label').textContent = host ? `On ${host}` : 'On this page';
+  $('site-label').textContent = `On ${host}`;
   if (host === null) {
+    $('site-row').hidden = true;
     siteNote.hidden = false;
     siteNote.textContent = 'Not running here. Reload the page to start it. Browser settings pages and the web store never allow extensions.';
   }

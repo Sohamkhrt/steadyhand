@@ -39,10 +39,13 @@ const popup = await context.newPage();
 await popup.setViewportSize({ width: 340, height: 600 });
 await popup.goto(`chrome-extension://${id}/popup.html`);
 await move(popup, [30, 120], [290, 110], 2600);
-await popup.evaluate(() => (document.getElementById('site-note').hidden = true));
+await popup.evaluate(() => {
+  document.getElementById('site-note').hidden = true;
+  document.getElementById('site-row').hidden = false;
+});
 const height = await popup.evaluate(() => Math.ceil(document.body.getBoundingClientRect().height));
 await popup.setViewportSize({ width: 340, height });
-await move(popup, [290, 110], [60, 95], 3000);
+await move(popup, [290, 80], [70, 75], 3000);
 await popup.evaluate(() => {
   // Opened as a tab, the popup sees itself as the current page. Show the row as it looks on a site.
   document.getElementById('site-label').textContent = 'On refill.example';
@@ -66,6 +69,13 @@ await welcome.screenshot({ path: '/tmp/welcome.png', fullPage: true });
 const box = await welcome.locator('[data-press="Confirm"]').boundingBox();
 await move(welcome, [980, box.y - 30], [box.x + 40, box.y + 20], 3000);
 await welcome.screenshot({ path: join(store, 'screenshot-3-practice.png') });
+
+// Auto-click, caught with the ring part full
+await worker.evaluate(() => chrome.storage.local.set({ autoClick: 2 }));
+await demo.bringToFront();
+await move(demo, [700, 300], [155, 502], 2600);
+await demo.waitForTimeout(1300);
+await demo.screenshot({ path: join(store, 'screenshot-4-auto-click.png') });
 
 // 440 x 280 store tile
 const icon = readFileSync(join(root, 'static/icons/128.png')).toString('base64');

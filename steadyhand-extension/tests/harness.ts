@@ -13,6 +13,7 @@ const PAGE = `<!doctype html><html><head><title>Test site</title><style>
   <button class="at" id="right"  style="left:396px;top:200px">Right</button>
   <button class="at" id="off" disabled style="left:492px;top:200px">Off</button>
   <button class="at" id="tiny"   style="left:700px;top:200px;width:24px;height:24px">x</button>
+  <a class="at box" id="newtab" href="/tab" target="_blank" style="left:20px;top:200px">Tab</a>
   <a class="at box" id="link" href="/next" style="left:300px;top:300px">Link</a>
   <label class="at" id="label" style="left:420px;top:300px;padding:10px"><input type="checkbox" id="check"> Tick</label>
   <select class="at" id="select" style="left:560px;top:300px"><option>One<option>Two</select>

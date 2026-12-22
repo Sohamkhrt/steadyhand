@@ -5,6 +5,8 @@ import { TREMOR_PRESETS, type TremorPreset } from '../core/dsp/tremorSimulator';
 export interface Settings {
   enabled: boolean;
   steadiness: number;
+  /** Seconds the steadied pointer rests before it clicks by itself. 0 is off. */
+  autoClick: number;
   /** Host names where SteadyHand stays off. */
   pausedSites: string[];
 }
@@ -24,7 +26,7 @@ export interface RecentMovement {
   dy: number[];
 }
 
-const SETTINGS: Settings = { enabled: false, steadiness: DEFAULT_STEADINESS, pausedSites: [] };
+const SETTINGS: Settings = { enabled: false, steadiness: DEFAULT_STEADINESS, autoClick: 0, pausedSites: [] };
 const SESSION: Session = { practiceTremor: 'off', recent: null };
 
 export type State = Settings & Session;

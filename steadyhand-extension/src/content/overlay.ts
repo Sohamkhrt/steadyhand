@@ -11,12 +11,16 @@ const STYLE = `
   pointer-events: none !important; z-index: 2147483647 !important;
 }
 :host([hidden]) { display: none !important; }
-.pointer, .shake, .aim { position: absolute; left: 0; top: 0; will-change: transform; }
+.pointer, .shake, .aim, .ring { position: absolute; left: 0; top: 0; will-change: transform; }
 .pointer { width: 30px; height: 36px; margin: -2px 0 0 -3px; }
 .pointer path { fill: var(--filtered); stroke: var(--cursor-edge); stroke-width: 2.4; stroke-linejoin: round; }
 .shake { width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: var(--raw);
   box-shadow: 0 0 0 2px var(--cursor-edge); }
 .aim { border-radius: var(--radius-control); box-shadow: 0 0 0 2px var(--cursor-edge), 0 0 0 5px var(--filtered); }
+.ring { width: 52px; height: 52px; margin: -26px 0 0 -26px; }
+.ring circle { fill: none; }
+.ring .edge { stroke: var(--cursor-edge); stroke-width: 9; }
+.ring .fill { stroke: var(--filtered); stroke-width: 5; }
 [hidden] { display: none; }
 `;
 
@@ -28,6 +32,8 @@ export class Overlay {
   private readonly pointer: HTMLElement;
   private readonly shake: HTMLElement;
   private readonly aim: HTMLElement;
+  /** Fills before an auto-click. */
+  private readonly ring: HTMLElement;
   private visible = false;
 
   constructor() {
@@ -47,7 +53,21 @@ export class Overlay {
     path.setAttribute('d', ARROW);
     svg.append(path);
     this.pointer.append(svg);
-    root.append(style, this.aim, this.shake, this.pointer);
+    this.ring = document.createElement('div');
+    this.ring.className = 'ring';
+    this.ring.hidden = true;
+    const ringSvg = document.createElementNS(svgNs, 'svg');
+    ringSvg.setAttribute('viewBox', '-26 -26 52 52');
+    for (const part of ['edge', 'fill']) {
+      const circle = document.createElementNS(svgNs, 'circle');
+      circle.setAttribute('class', part);
+      circle.setAttribute('r', '21');
+      circle.setAttribute('pathLength', '1');
+      circle.setAttribute('transform', 'rotate(-90)');
+      ringSvg.append(circle);
+    }
+    this.ring.append(ringSvg);
+    root.append(style, this.aim, this.ring, this.shake, this.pointer);
     this.host.setAttribute('aria-hidden', 'true');
     this.host.setAttribute('popover', 'manual');
   }
@@ -82,10 +102,16 @@ export class Overlay {
     return target === this.host;
   }
 
-  draw(steady: Point, raw: Point | null, control: Element | null): void {
+  draw(steady: Point, raw: Point | null, control: Element | null, dwell: number): void {
     this.pointer.style.transform = `translate(${steady.x}px, ${steady.y}px)`;
     this.shake.hidden = raw === null;
     if (raw) this.shake.style.transform = `translate(${raw.x}px, ${raw.y}px)`;
+
+    this.ring.hidden = dwell <= 0;
+    if (dwell > 0) {
+      this.ring.style.transform = `translate(${steady.x}px, ${steady.y}px)`;
+      for (const circle of this.ring.querySelectorAll('circle')) circle.style.strokeDasharray = `${dwell} 1`;
+    }
 
     const r = control?.getBoundingClientRect();
     const useful = r !== undefined && r.width > 0 && r.width * r.height < 0.4 * innerWidth * innerHeight;

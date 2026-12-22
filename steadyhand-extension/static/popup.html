@@ -17,13 +17,15 @@
 
     <label for="steadiness" class="row"><span>Steadiness</span><output id="steadiness-value" class="muted"></output></label>
     <input type="range" id="steadiness" min="0" max="100" step="5" />
-    <p class="muted hint">Higher is steadier, but the pointer follows your hand later.</p>
+    <p class="muted hint">Steadier also means a little slower.</p>
+
+    <fieldset class="choices" id="auto-click"><legend>Auto-click</legend></fieldset>
+    <p class="muted hint">Rest the pointer to click. Move away to cancel.</p>
 
     <label class="switch" id="site-row"><span id="site-label">On this site</span><input type="checkbox" role="switch" id="site" /></label>
     <p class="muted hint" id="site-note" hidden></p>
 
     <label for="practice" class="row practice"><span>Practice tremor</span><select id="practice"></select></label>
-    <p class="muted hint">Adds a shake to your pointer, for trying the filter with a steady hand.</p>
 
     <footer><a href="welcome.html" target="_blank">Practice page</a><span class="muted" id="shortcut"></span></footer>
     <script src="popup.js"></script>

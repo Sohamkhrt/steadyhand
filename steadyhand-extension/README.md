@@ -22,6 +22,18 @@ A script cannot move the system pointer. So on each page the extension:
 
 When you change page, the last 2 seconds of movement are replayed through the new page's filter, so it starts tuned.
 
+## Auto-click
+
+For people who find pressing a button hard. It is off until you choose 1, 1.5, 2 or 3 seconds in the popup. Then rest the steadied pointer on something: a ring fills around it and it clicks once.
+
+- Moving away cancels it. So do a real press, scrolling, and switching to another window.
+- It does not click again until the pointer has travelled 32 px, and never just because a page opened under it.
+- If the page puts a different control under a resting pointer, the time starts again.
+- Browsers allow some things only after a real press, so it cannot open drop-down menus, file choosers or full screen. It gives a drop-down focus, and the arrow keys then change it. Links that open a new tab work.
+- It does left clicks only: no right-clicks, double-clicks or drags.
+
+The timing rules are in `src/content/dwell.ts` and match the Windows app.
+
 ## Limits
 
 - Web pages only. No desktop, other apps, browser menus, `chrome://` pages, the Chrome Web Store or the built-in PDF viewer.
@@ -36,7 +48,7 @@ When you change page, the last 2 seconds of movement are replayed through the ne
 | Command | Does |
 | --- | --- |
 | `npm run build` | Type-checks and builds `dist/`. Colours, corners and type sizes come from `src/tokens.css` |
-| `npm test` | Builds, then runs the real extension in Chromium. Set `CHROMIUM` to a browser path, or run `npx playwright install chromium` first |
+| `npm test` | Builds, then runs the real extension in Chromium (33 tests). Set `CHROMIUM` to a browser path, or run `npx playwright install chromium` first |
 | `npm run assets` | Retakes the store screenshots |
 | `npm run sync-core -- ../steadyhand` | Copies the filter code and style tokens from the web app |
 
@@ -48,7 +60,8 @@ When you change page, the last 2 seconds of movement are replayed through the ne
 | `src/content/targets.ts` | Finds the control at a point |
 | `src/content/dispatch.ts` | Sends events at the steadied position |
 | `src/content/defaults.ts` | Focus, caret, menu and slider behaviour |
-| `src/content/overlay.ts` | Draws the pointer and outline |
+| `src/content/dwell.ts` | Auto-click timing |
+| `src/content/overlay.ts` | Draws the pointer, outline and auto-click ring |
 | `src/content/controller.ts`, `index.ts` | Follows settings; page entry point |
 | `src/background.ts` | Shortcut, badge, first-run page |
 | `src/popup/`, `src/welcome/` | Toolbar popup; practice page |

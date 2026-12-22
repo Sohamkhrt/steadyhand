@@ -1,3 +1,4 @@
+import type { OpenTab } from './shared/messages';
 import { loadState, onStateChange, saveSettings } from './shared/settings';
 
 // Lets content scripts read the practice setting and hand recent movement to the next page.
@@ -22,6 +23,12 @@ chrome.runtime.onStartup.addListener(() => void refreshBadge());
 
 chrome.commands.onCommand.addListener(async (command) => {
   if (command === 'toggle') await saveSettings({ enabled: !(await loadState()).enabled });
+});
+
+// Browsers block new tabs that a script asks for without a real press, so auto-click asks here.
+chrome.runtime.onMessage.addListener((message: OpenTab, sender) => {
+  if (typeof message?.openTab !== 'string' || !/^https?:/.test(message.openTab)) return;
+  void chrome.tabs.create({ url: message.openTab, openerTabId: sender.tab?.id, index: sender.tab && sender.tab.index + 1 });
 });
 
 onStateChange((change) => {

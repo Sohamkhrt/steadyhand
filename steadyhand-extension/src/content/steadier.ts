@@ -3,7 +3,8 @@ import { TREMOR_PRESETS } from '../core/dsp/tremorSimulator';
 import { SteadyEngine } from '../core/engine/steadyEngine';
 import type { RecentMovement } from '../shared/settings';
 import { placeCaret, pressDefault, RangeDrag } from './defaults';
-import { send, sendClick, type Point } from './dispatch';
+import { openBlockedTab, send, sendClick, type Point } from './dispatch';
+import { DwellClicker } from './dwell';
 import { Overlay } from './overlay';
 import {
   ancestry,
@@ -54,6 +55,8 @@ const HOVERS = [
 export class PointerSteadier {
   readonly engine = new SteadyEngine();
   private readonly overlay = new Overlay();
+  private readonly dwell = new DwellClicker();
+  private lastFrameAt = 0;
   private listeners: AbortController | null = null;
   private stopClock: (() => void) | null = null;
 
@@ -81,6 +84,11 @@ export class PointerSteadier {
 
   setPracticeTremor(p: (typeof TREMOR_PRESETS)[number]): void {
     this.engine.setTremor({ preset: p.id, frequencyHz: p.frequencyHz, amplitudePx: p.amplitudePx });
+  }
+
+  /** Seconds of rest before a click, or 0 for no auto-click. */
+  setAutoClick(seconds: number): void {
+    this.dwell.setTime(seconds, this.drawn);
   }
 
   // Carrying the tremor estimate between pages --------------------------------
@@ -111,7 +119,7 @@ export class PointerSteadier {
     const { signal } = this.listeners;
     // Capture on window at document_start runs before any of the page's own listeners.
     const on = (type: string, fn: (e: never) => void) =>
-      window.addEventListener(type, fn as EventListener, { capture: true, signal });
+      window.addEventListener(type, fn as EventListener, { capture: true, signal, passive: type === 'wheel' });
     for (const type of MOVES) on(type, this.onMove);
     for (const type of HOVERS) on(type, this.onHover);
     on('pointerdown', this.onPointerDown);
@@ -124,6 +132,7 @@ export class PointerSteadier {
     on('dragstart', this.onDragStart);
     on('dragend', this.onCancel);
     on('blur', this.onBlur);
+    on('wheel', this.cancelDwell); // scrolling to read, not aiming
     on('pagehide', this.leave);
     on('fullscreenchange', () => this.overlay.raise());
     on('toggle', (e: Event) => {
@@ -152,6 +161,7 @@ export class PointerSteadier {
       this.inside = true;
       this.engine.jumpTo(e.clientX, e.clientY);
       this.drawn = { x: e.clientX, y: e.clientY };
+      this.dwell.cancel(this.drawn); // a page that opens under a resting pointer gets no click
       this.overlay.show();
     }
     this.stopClock ??= this.engine.start();
@@ -193,8 +203,12 @@ export class PointerSteadier {
   };
 
   private readonly onBlur = (e: FocusEvent): void => {
-    if (e.target === window) this.press = null;
+    if (e.target !== window) return;
+    this.press = null;
+    this.cancelDwell();
   };
+
+  private readonly cancelDwell = (): void => this.dwell.cancel(this.drawn);
 
   private readonly onCancel = (): void => {
     this.press = null;
@@ -217,13 +231,16 @@ export class PointerSteadier {
       if (target) send('move', target, this.drawn, this.native, { previous, buttons: this.press ? 1 : 0 });
       this.press?.range?.moveTo(this.drawn.x);
     }
+    this.autoClick(under);
+    if (!this.inside) return; // the click closed or left this page
     this.overlay.show();
     this.overlay.draw(
       this.drawn,
       tremor.amplitudePx > 0 ? { x: current.rawX, y: current.rawY } : null,
       this.press ? this.press.control : controlOf(under),
+      this.dwell.progress,
     );
-    if (performance.now() - this.lastEventAt > IDLE_MS && !this.press && tremor.amplitudePx === 0) {
+    if (performance.now() - this.lastEventAt > IDLE_MS && !this.press && !this.dwell.pending && tremor.amplitudePx === 0) {
       this.stopClock?.();
       this.stopClock = null;
     }
@@ -265,6 +282,7 @@ export class PointerSteadier {
     }
     if (!this.steers(e)) return;
     this.track(e);
+    this.cancelDwell();
     this.swallowClick = false;
     this.press = null;
     if (e.button !== 0) return;
@@ -362,6 +380,34 @@ export class PointerSteadier {
     const clicked = same ? press.target : commonAncestor(press.target, under);
     if (clicked?.isConnected) this.finishClick(press, clicked, at, e);
   };
+
+  /** Clicks once the steadied pointer has rested long enough. */
+  private autoClick(under: Element | null): void {
+    const now = performance.now();
+    // Time spent in a hidden or stalled tab is not time spent resting.
+    const seconds = Math.min(0.1, (now - this.lastFrameAt) / 1000);
+    this.lastFrameAt = now;
+    if (this.press) this.cancelDwell();
+    const clickable = under !== null && !isOpaque(under) && !isDisabled(under);
+    if (!this.dwell.advance(this.drawn, seconds, controlOf(under), clickable) || !under || !this.native) return;
+
+    const at = { ...this.drawn };
+    const native = this.native;
+    const control = controlOf(under);
+    if (send('down', under, at, native, { buttons: 1, detail: 1 })) {
+      const range = RangeDrag.for(control);
+      pressDefault(under, at);
+      range?.moveTo(at.x);
+      range?.end();
+    }
+    send('up', under, at, native, { detail: 1 });
+    if (!under.isConnected) return;
+    this.onRest(); // the click may open a new page
+    const link = ancestry(under).find((e) => e instanceof HTMLAnchorElement);
+    const done = link ? openBlockedTab(link) : () => {};
+    sendClick(under, at, native, 1);
+    done();
+  }
 
   private finishClick(press: Press, target: Element, at: Point, e: MouseEvent): void {
     this.lastClick = { at: performance.now(), point: at, count: press.count };

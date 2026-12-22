@@ -1,5 +1,6 @@
 import { runSteadier } from '../content/controller';
 import { TREMOR_PRESETS, type TremorPreset } from '../core/dsp/tremorSimulator';
+import { autoClickChoices } from '../shared/autoClick';
 import { describe } from '../shared/reading';
 import { loadState, onStateChange, saveSession, saveSettings } from '../shared/settings';
 import { drawTrace } from '../shared/trace';
@@ -13,7 +14,9 @@ async function main(): Promise<void> {
   const practice = $<HTMLSelectElement>('practice');
   for (const p of TREMOR_PRESETS) practice.add(new Option(p.amplitudePx ? `${p.label}, ${p.frequencyHz} Hz` : p.label, p.id));
 
+  const showAutoClick = autoClickChoices($('auto-click'));
   const render = () => {
+    showAutoClick(state.autoClick);
     power.textContent = state.enabled ? 'Turn off SteadyHand' : 'Turn on SteadyHand';
     $('status').textContent = state.enabled
       ? 'SteadyHand is on. Reload pages that were already open to use it there.'
