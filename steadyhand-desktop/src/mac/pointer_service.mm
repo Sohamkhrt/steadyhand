@@ -71,7 +71,7 @@ bool mayControlMouse() {
  * finish the path. Trackpads are steadied too.
  *
  * The system keeps its own idea of where the hand is, which changing an event leaves alone but
- * posting one does not. So our movements are posted from that place and moved in the tap;
+ * posting one does not. So our movements are posted from that place and moved to the cursor in the tap;
  * otherwise a real movement at the same moment would be measured from the wrong place.
  */
 class PointerService::Worker {
@@ -213,7 +213,6 @@ private:
         if (CGEventGetIntegerValueField(event, kCGEventSourceUserData) == kOurs) {
             if (awaited_ > 0) awaited_--;
             seenAt_ = now();
-            if (!isMovement(type)) return event;  // a click at the cursor does not move the starting place
             lastEvent_ = at;
             return atCursor(event);
         }
@@ -316,10 +315,11 @@ private:
         const auto step = session_.advance(now());
         if (!step || !step->click || !cursorVisible()) return;
         for (const CGEventType type : {kCGEventLeftMouseDown, kCGEventLeftMouseUp}) {
-            const CGEventRef e = newEvent(type, session_.cursor(), kCGMouseButtonLeft);
+            const CGEventRef e = newEvent(type, lastEvent_, kCGMouseButtonLeft);
             CGEventSetIntegerValueField(e, kCGMouseEventClickState, 1);
             post(e);
         }
+        post(newEvent(kCGEventMouseMoved, lastEvent_, kCGMouseButtonLeft));  // the clicks leave the cursor there
     }
 
     void tick() {
@@ -345,7 +345,9 @@ private:
      */
     void rejoin() {
         const Position to = session_.cursor();
-        for (const double aside : {to.x > 0 ? -1.0 : 1.0, 0.0}) post(newEvent(movementType(), {to.x + aside, to.y}, button_));
+        post(newEvent(movementType(), {to.x > 0 ? to.x - 1 : to.x + 1, to.y}, button_));
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));  // two at once would count as none
+        post(newEvent(movementType(), to, button_));
     }
 
     CGEventType movementType() const {
