@@ -39,7 +39,7 @@ To try SteadyHand with a steady hand, pick a practice tremor and switch it off a
 ## How it works
 
 - **Both:** movement goes through the web app's filter 120 times a second. The pointer holds still while you press a button, until your hand clearly drags.
-- **Mac:** an event tap removes each mouse movement and posts the steadied one in its place. Trackpads are steadied too.
+- **Mac:** an event tap sees each mouse movement first and moves it onto the steadied path. Trackpads are steadied too.
 - **Linux:** SteadyHand takes the mouse from the desktop and plays the steadied movement through a virtual mouse. This is below the desktop, so it works the same in X11 and Wayland.
 
 If SteadyHand ever crashes, the system goes back to the normal pointer by itself.

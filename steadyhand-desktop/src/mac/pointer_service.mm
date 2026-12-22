@@ -21,7 +21,9 @@ constexpr int64_t kOurs = 0x57EAD1;
 constexpr double kPublishEveryS = 1 / 30.0;
 /** How often to check permission and the screens, s. */
 constexpr double kCheckEveryS = 1;
-/** How long after our last event the cursor is sure to be where we put it, s. */
+/** With no event from the hand for this long, the steadied cursor finishes its path by itself, s. */
+constexpr double kHandRestsAfterS = 0.02;
+/** How long after the last event the cursor is sure to be where that event put it, s. */
 constexpr double kSettledAfterS = 0.05;
 /** The cursor is "somewhere else" beyond this distance; smaller differences are rounding. */
 constexpr double kElsewherePx = 1.5;
@@ -64,8 +66,13 @@ bool mayControlMouse() {
 }  // namespace
 
 /**
- * An event tap sees each mouse movement first and removes it, and the steadied movement is
- * posted in its place, so programs get ordinary mouse events. Trackpads are steadied too.
+ * An event tap sees each mouse movement first and changes where it goes, so programs get
+ * ordinary mouse events on the steadied path. When the hand stops, a few movements of our own
+ * finish the path. Trackpads are steadied too.
+ *
+ * The system keeps its own idea of where the hand is, which changing an event leaves alone but
+ * posting one does not. So our movements are posted from that place and moved in the tap;
+ * otherwise a real movement at the same moment would be measured from the wrong place.
  */
 class PointerService::Worker {
 public:
@@ -195,7 +202,7 @@ private:
         return static_cast<Worker*>(self)->handle(type, event);
     }
 
-    /** Returns the event to let it through, or null to remove it. */
+    /** Returns the event to pass on. */
     CGEventRef handle(CGEventType type, CGEventRef event) {
         if (type == kCGEventTapDisabledByTimeout || type == kCGEventTapDisabledByUserInput) {
             if (tap_ && mayControlMouse()) CGEventTapEnable(tap_, true);
@@ -205,8 +212,8 @@ private:
         if (CGEventGetIntegerValueField(event, kCGEventSourceUserData) == kOurs) {
             lastEvent_ = at;
             if (awaited_ > 0) awaited_--;
-            postSeenAt_ = now();
-            return event;
+            seenAt_ = now();
+            return isMovement(type) ? atCursor(event) : event;
         }
         switch (type) {
             case kCGEventMouseMoved:
@@ -216,6 +223,7 @@ private:
                 const Position hand = handMovement(event, at);
                 const bool placed = isPlaced(event, at);
                 lastEvent_ = lastHardware_ = at;
+                seenAt_ = handAt_ = now();
                 // Pens and other programs point at a place instead of moving by an amount. Games
                 // hide the cursor and read the mouse directly. Leave them all alone.
                 if (placed || isPen(event) || !cursorVisible()) {
@@ -223,8 +231,11 @@ private:
                     return event;
                 }
                 session_.move(hand.x, hand.y, now());
+                const Position before = session_.cursor();
+                advance();
                 schedule();
-                return nullptr;
+                setDifference(event, before);
+                return atCursor(event);
             }
             case kCGEventLeftMouseDown:
             case kCGEventRightMouseDown:
@@ -248,9 +259,14 @@ private:
         }
     }
 
+    static bool isMovement(CGEventType type) {
+        return type == kCGEventMouseMoved || type == kCGEventLeftMouseDragged || type == kCGEventRightMouseDragged ||
+               type == kCGEventOtherMouseDragged;
+    }
+
     /**
-     * How far the hand moved. The system counts movement from the last event of any kind, so its
-     * own difference includes our jumps; the location does not. At a screen edge the location
+     * How far the hand moved. The system's own difference starts at the hand's last event, even if
+     * another event has moved the starting place since; the location does not have that problem. At a screen edge the location
      * stops but the difference goes on, and a tremor must not lose half of each swing there.
      */
     Position handMovement(CGEventRef event, Position at) const {
@@ -263,7 +279,13 @@ private:
                 axis(kCGMouseEventDeltaY, at.y, lastEvent_.y, lastHardware_.y)};
     }
 
-    /** Clicks happen where the steadied cursor is, not where the hand is. */
+    /** Tells programs that read differences, such as drawing tools, about the steadied movement. */
+    void setDifference(CGEventRef event, Position before) const {
+        CGEventSetDoubleValueField(event, kCGMouseEventDeltaX, session_.cursor().x - before.x);
+        CGEventSetDoubleValueField(event, kCGMouseEventDeltaY, session_.cursor().y - before.y);
+    }
+
+    /** Things happen where the steadied cursor is, not where the hand is. */
     CGEventRef atCursor(CGEventRef event) {
         CGEventSetLocation(event, toCG(session_.cursor()));
         return event;
@@ -287,17 +309,27 @@ private:
 #pragma clang diagnostic pop
     }
 
+    /** Runs the filter up to now, and auto-clicks if it is time. */
+    void advance() {
+        const auto step = session_.advance(now());
+        if (!step || !step->click || !cursorVisible()) return;
+        for (const CGEventType type : {kCGEventLeftMouseDown, kCGEventLeftMouseUp}) {
+            const CGEventRef e = newEvent(type, session_.cursor(), kCGMouseButtonLeft);
+            CGEventSetIntegerValueField(e, kCGMouseEventClickState, 1);
+            post(e);
+        }
+    }
+
     void tick() {
         if (!tap_) return;
-        adoptCursor();
-        const Position before = session_.cursor();
-        const auto step = session_.advance(now());
-        if (step) {
-            const Position to = step->cursor;
-            if ((to.x != before.x || to.y != before.y) && cursorVisible()) post(movementType(), to, to.x - before.x, to.y - before.y);
-            if (step->click && cursorVisible()) {
-                post(kCGEventLeftMouseDown, to);
-                post(kCGEventLeftMouseUp, to);
+        if (now() - handAt_ >= kHandRestsAfterS) {  // otherwise its next event will do this
+            adoptCursor();
+            const Position before = session_.cursor();
+            advance();
+            if ((session_.cursor().x != before.x || session_.cursor().y != before.y) && cursorVisible()) {
+                const CGEventRef e = newEvent(movementType(), lastEvent_, button_);  // moved to the cursor in the tap
+                setDifference(e, before);
+                post(e);
             }
         }
         schedule();
@@ -310,21 +342,21 @@ private:
         return button_ == kCGMouseButtonRight ? kCGEventRightMouseDragged : kCGEventOtherMouseDragged;
     }
 
-    void post(CGEventType type, Position at, double dx = 0, double dy = 0) {
-        const bool click = type == kCGEventLeftMouseDown || type == kCGEventLeftMouseUp;
-        const CGEventRef e = CGEventCreateMouseEvent(source_, type, toCG(at), click ? kCGMouseButtonLeft : button_);
+    CGEventRef newEvent(CGEventType type, Position at, CGMouseButton button) const {
+        const CGEventRef e = CGEventCreateMouseEvent(source_, type, toCG(at), button);
         CGEventSetIntegerValueField(e, kCGEventSourceUserData, kOurs);
-        if (click) CGEventSetIntegerValueField(e, kCGMouseEventClickState, 1);
-        CGEventSetDoubleValueField(e, kCGMouseEventDeltaX, dx);
-        CGEventSetDoubleValueField(e, kCGMouseEventDeltaY, dy);
-        CGEventPost(kCGHIDEventTap, e);
-        CFRelease(e);
+        return e;
+    }
+
+    void post(CGEventRef event) {
+        CGEventPost(kCGHIDEventTap, event);
+        CFRelease(event);
         awaited_++;
     }
 
     /** Follows the cursor if another program moved it. */
     void adoptCursor() {
-        if (awaited_ > 0 || now() - postSeenAt_ < kSettledAfterS) return;  // our own movement is still on its way
+        if (awaited_ > 0 || now() - seenAt_ < kSettledAfterS) return;  // a movement is still on its way
         const Position actual = systemCursor();
         if (std::hypot(actual.x - session_.cursor().x, actual.y - session_.cursor().y) < kElsewherePx) return;
         session_.cursorMovedTo(actual);
@@ -333,7 +365,7 @@ private:
 
     /** At rest the clock slows down, but keeps looking for programs that move the cursor. */
     void schedule() {
-        const double wait = tap_ ? std::max(0.0, session_.nextDue().value_or(now() + 0.2) - now()) : 1e9;
+        const double wait = tap_ ? std::max(1e-3, session_.nextDue().value_or(now() + 0.2) - now()) : 1e9;
         CFRunLoopTimerSetNextFireDate(clock_, CFAbsoluteTimeGetCurrent() + wait);
     }
 
@@ -390,7 +422,8 @@ private:
     Position lastEvent_, lastHardware_;
     /** Events we posted that have not come past the tap yet. */
     int awaited_ = 0;
-    double postSeenAt_ = 0;
+    /** When the tap last saw any movement, and the hand's. */
+    double seenAt_ = 0, handAt_ = 0;
     int buttonsDown_ = 0;
     CGMouseButton button_ = kCGMouseButtonLeft;
     double publishedAt_ = 0;
