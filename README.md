@@ -10,14 +10,15 @@ SteadyHand takes hand tremor out of the mouse pointer in real time, and measures
 Built for people with Parkinson's disease and essential tremor.
 
 [![Website](https://img.shields.io/badge/website-live-45e0c4?style=flat-square&labelColor=1c2329)](https://sohamkhrt.github.io/steadyhand/)
+[![Latest release](https://img.shields.io/github/v/release/Sohamkhrt/steadyhand?style=flat-square&label=release&color=45e0c4&labelColor=1c2329)](https://github.com/Sohamkhrt/steadyhand/releases/latest)
 [![Site deploy](https://img.shields.io/github/actions/workflow/status/Sohamkhrt/steadyhand/deploy-site.yml?style=flat-square&label=site%20deploy&labelColor=1c2329)](https://github.com/Sohamkhrt/steadyhand/actions/workflows/deploy-site.yml)
 ![TypeScript](https://img.shields.io/badge/TypeScript-web%20%2B%20extension-3178c6?style=flat-square&labelColor=1c2329)
 ![C++20](https://img.shields.io/badge/C%2B%2B20-Windows-ff9d42?style=flat-square&labelColor=1c2329)
 
 [**Try the web app**](https://sohamkhrt.github.io/steadyhand/app/) &nbsp;·&nbsp;
 [**Website**](https://sohamkhrt.github.io/steadyhand/) &nbsp;·&nbsp;
-[**Download for Windows**](https://sohamkhrt.github.io/steadyhand/downloads/steadyhand-windows.zip) &nbsp;·&nbsp;
-[**Download the extension**](https://sohamkhrt.github.io/steadyhand/downloads/steadyhand-extension.zip)
+[**Download for Windows**](https://github.com/Sohamkhrt/steadyhand/releases/latest/download/steadyhand-windows.zip) &nbsp;·&nbsp;
+[**Download the extension**](https://github.com/Sohamkhrt/steadyhand/releases/latest/download/steadyhand-extension.zip)
 
 <img src="docs/images/demo.gif" width="960" alt="Two panels driven by the same hand. On the left the orange raw cursor shakes around small buttons and scribbles over a line. On the right the green steadied cursor moves smoothly and traces the line cleanly.">
 
@@ -101,17 +102,19 @@ In a scripted run of the Windows app, a shaking hand hit 3 of 8 small targets wi
 
 ## Get started
 
+All downloads, with notes and checksums, are on the [releases page](https://github.com/Sohamkhrt/steadyhand/releases/latest).
+
 **Web app.** [Open it](https://sohamkhrt.github.io/steadyhand/app/). There is nothing to install.
 
 **Windows app**
 
-1. Download and unzip [`steadyhand-windows.zip`](https://sohamkhrt.github.io/steadyhand/downloads/steadyhand-windows.zip).
+1. Download and unzip [`steadyhand-windows.zip`](https://github.com/Sohamkhrt/steadyhand/releases/latest/download/steadyhand-windows.zip).
 2. Open `SteadyHand.exe`. It is not code-signed, so Windows warns first: choose **More info**, then **Run anyway**.
 3. Press **Turn on**. <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>S</kbd> switches it on or off, and <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Q</kbd> quits.
 
 **Browser extension**
 
-1. Download and unzip [`steadyhand-extension.zip`](https://sohamkhrt.github.io/steadyhand/downloads/steadyhand-extension.zip).
+1. Download and unzip [`steadyhand-extension.zip`](https://github.com/Sohamkhrt/steadyhand/releases/latest/download/steadyhand-extension.zip).
 2. Open `chrome://extensions` and turn on **Developer mode**.
 3. Choose **Load unpacked** and pick the unzipped folder.
 
