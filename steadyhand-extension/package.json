@@ -1,0 +1,22 @@
+{
+  "name": "steadyhand-extension",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Browser extension that cancels hand tremor out of pointer movement on web pages.",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "tsc --noEmit && node build.mjs",
+    "test": "npm run build && playwright test",
+    "assets": "npm run build && node scripts/store-assets.mjs",
+    "sync-core": "node scripts/sync-core.mjs"
+  },
+  "devDependencies": {
+    "@fontsource-variable/atkinson-hyperlegible-next": "^5.3.1",
+    "@playwright/test": "^1.66.1",
+    "@types/chrome": "^0.3.10",
+    "@types/node": "^26.6.12",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.1.2"
+  }
+}

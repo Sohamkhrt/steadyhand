@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>SteadyHand: a steady pointer for shaking hands</title>
+    <meta
+      name="description"
+      content="SteadyHand takes hand tremor out of your mouse pointer as you move, and measures the tremor it removes. For Windows, web pages, or right in your browser."
+    />
+    <meta name="theme-color" content="#1c2329" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="SteadyHand: a steady pointer for shaking hands" />
+    <meta property="og:description" content="Takes hand tremor out of your mouse pointer as you move, and measures the tremor it removes." />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231c2329'/%3E%3Cpath d='M4 16l3-7 3 14 3-12 3 7' fill='none' stroke='%23ff9d42' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M16 18c4 0 5-6 12-6' fill='none' stroke='%2345e0c4' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="/src/styles.css" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to the main content</a>
+
+    <header class="top wrap">
+      <a class="brand" href="#main">
+        <svg viewBox="0 0 48 32" width="42" height="28" aria-hidden="true">
+          <path class="brand-raw" d="M3 17l5-11 6 21 5-17 5 9" />
+          <path class="brand-steady" d="M24 19c7 0 9-9 21-9" />
+        </svg>
+        SteadyHand
+      </a>
+      <nav aria-label="Page">
+        <a href="#measure">What it measures</a>
+        <a href="#versions">Versions</a>
+        <a href="#windows">Windows install</a>
+        <a href="#tests">Test results</a>
+      </nav>
+      <a class="button small" href="app/index.html">Open the web app</a>
+    </header>
+
+    <main id="main">
+      <section class="hero">
+        <div class="hero-text">
+          <h1>A steady pointer for a hand that shakes</h1>
+          <p class="lead">
+            SteadyHand takes the tremor out of your mouse pointer as you move, so you can click what you meant to click. It also
+            measures the tremor it removes.
+          </p>
+          <div class="actions">
+            <a class="button primary" href="downloads/steadyhand-windows.zip" download>Download for Windows</a>
+            <a class="button" href="app/index.html">Open the web app</a>
+          </div>
+          <p class="fine">Windows 10 or 11, 64-bit, %WINDOWS_SIZE%. <a href="#windows">Read the install sheet</a> first.</p>
+        </div>
+
+        <div class="demo">
+          <div class="stage" id="stage">
+            <div class="target" style="--x: 27%; --y: 26%">Confirm dose</div>
+            <div class="target" style="--x: 74%; --y: 44%">Sign form</div>
+            <div class="target" style="--x: 36%; --y: 72%">Send message</div>
+            <canvas id="stage-canvas" role="img" aria-label="Two pointers moving between buttons. The orange one shakes. The teal one, steadied by SteadyHand, moves smoothly."></canvas>
+            <p class="stage-note" id="stage-note"></p>
+          </div>
+          <div class="demo-bar">
+            <dl class="score">
+              <div class="raw"><dt>Shaking clicks</dt><dd id="score-raw">No clicks yet</dd></div>
+              <div class="steady"><dt>Steadied clicks</dt><dd id="score-steady">No clicks yet</dd></div>
+            </dl>
+            <fieldset class="segments" id="presets"><legend>Simulated tremor</legend></fieldset>
+            <button class="button small" id="pause" type="button">Pause</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="problem">
+        <div class="wrap problem-grid">
+          <div>
+            <h2>Screens are built for hands that hold still</h2>
+            <p>
+              An estimated <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC8035980">25 million people</a> live with essential tremor
+              and <a href="https://www.frontiersin.org/journals/aging-neuroscience/articles/10.3389/fnagi.2024.1498756/full">12 million</a>
+              with Parkinson’s disease. Both can make a hand shake several times a second, without the person choosing to move.
+            </p>
+            <p>
+              Refilling a prescription, signing a form and answering a message all come down to pressing something small. When the
+              pointer won’t stay on it, everyday tasks turn into something you ask someone else to do.
+            </p>
+          </div>
+          <figure>
+            <canvas id="scale-canvas" role="img" aria-label="A row of small buttons with the path of a shaking pointer drawn over them. The path covers several buttons."></canvas>
+            <figcaption>
+              Buttons 28 pixels high, at actual size, under two seconds of a simulated Parkinsonian tremor. The hand is aiming at the
+              middle one and holding still.
+            </figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <section class="measure wrap" id="measure">
+        <h2>The shake it removes becomes a measurement</h2>
+        <p class="intro">
+          Most smoothing throws the tremor away. SteadyHand keeps what it takes out and analyses it, which shows how fast the hand
+          shakes and how far.
+        </p>
+        <div class="measure-grid">
+          <figure class="live">
+            <canvas id="spectrum-canvas" role="img" aria-label="Live chart of tremor strength by frequency, from 0 to 15 hertz"></canvas>
+            <dl class="reading">
+              <div><dt>Speed</dt><dd id="read-hz">…</dd></div>
+              <div><dt>Size</dt><dd id="read-px">…</dd></div>
+              <div><dt>Removed</dt><dd id="read-cut">…</dd></div>
+            </dl>
+            <figcaption>
+              Live from the demo at the top of this page. Orange is what was taken out, teal is the tremor that is left. 5 Hz means
+              five shakes a second. The hump below 3 Hz comes from the pointer’s short delay, not from tremor.
+            </figcaption>
+          </figure>
+          <figure class="spiral">
+            <canvas id="spiral-canvas" role="img" aria-label="A three-turn spiral. The orange line wobbles widely around it and the teal line follows it closely."></canvas>
+            <figcaption>
+              The spiral test. Clinicians have long used a drawn spiral to look at tremor. The web app has you trace one, then makes a
+              report you can print or export as CSV or JSON.
+            </figcaption>
+          </figure>
+        </div>
+        <p class="note">These are measurements, not a diagnosis. SteadyHand is not a medical device.</p>
+      </section>
+
+      <section class="versions" id="versions">
+        <div class="wrap">
+          <h2>Three ways to use it</h2>
+          <div class="version">
+            <h3>Windows app</h3>
+            <p>Steadies the real pointer everywhere: the desktop, your programs and every browser. It can also click for you when you rest the pointer. One file, with nothing to install.</p>
+            <a class="button dark" href="#windows">See how to install</a>
+          </div>
+          <div class="version">
+            <h3>Browser extension</h3>
+            <p>
+              Steadies the pointer on web pages in Chrome, Edge and other Chromium browsers, on any computer. It outlines the button
+              you are about to press.
+            </p>
+            <a class="button dark" href="#extension">See how to add it</a>
+          </div>
+          <div class="version">
+            <h3>Web app</h3>
+            <p>Shows the shaking and steadied pointers side by side, and has the spiral test and the report. It opens in this tab.</p>
+            <a class="button dark" href="app/index.html">Open the web app</a>
+          </div>
+        </div>
+      </section>
+
+      <section class="install wrap" id="windows">
+        <article class="sheet">
+          <header>
+            <div>
+              <h2>Install SteadyHand on Windows</h2>
+              <p>For 64-bit Windows 10 (version 1709 or later) and Windows 11. Mouse or trackpad.</p>
+            </div>
+            <button class="button outline" id="print" type="button">Print this sheet</button>
+          </header>
+
+          <div class="sheet-grid">
+            <ol class="steps">
+              <li>
+                <h3>Download the zip file</h3>
+                <p>
+                  <a class="button dark no-print" href="downloads/steadyhand-windows.zip" download>Download for Windows</a>
+                  <span>It is called <b>steadyhand-windows.zip</b> (%WINDOWS_SIZE%) and lands in your Downloads folder.</span>
+                </p>
+              </li>
+              <li>
+                <h3>Extract it</h3>
+                <p>Right-click the file, choose <b>Extract All</b>, then <b>Extract</b>. A folder opens with <b>SteadyHand</b> inside it.</p>
+              </li>
+              <li>
+                <h3>Open SteadyHand.exe</h3>
+                <p>
+                  Windows will probably say it protected your PC, because the app isn’t signed by a publisher it knows. Choose
+                  <b>More info</b>, then <b>Run anyway</b>.
+                </p>
+              </li>
+              <li>
+                <h3>Press Turn on</h3>
+                <p>Move your mouse. The window shows the tremor it finds and how much of it is being removed.</p>
+              </li>
+              <li>
+                <h3>Set the steadiness</h3>
+                <p>Higher is steadier, but the pointer follows your hand a little later. Start at 40 and adjust from there.</p>
+              </li>
+              <li>
+                <h3>Choose auto-click, if pressing the button is hard</h3>
+                <p>
+                  Pick a time, such as 1.5 s. Then rest the pointer on something: a ring fills around it and SteadyHand left-clicks
+                  once. Moving away cancels it. It starts off, and it works only while steadying is on.
+                </p>
+              </li>
+            </ol>
+
+            <aside>
+              <img src="/images/windows-app.png" width="400" height="626" alt="The SteadyHand window. It reads 6.5 hertz tremor, 39 pixels in size, 100 percent removed. Below are a steadiness slider set to 40, auto-click times with 1.5 seconds chosen, and practice tremor choices." />
+              <dl class="keys">
+                <div><dt><kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>S</kbd></dt><dd>Turn steadying on or off</dd></div>
+                <div><dt><kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>C</kbd></dt><dd>Turn auto-click on or off</dd></div>
+                <div><dt><kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>Q</kbd></dt><dd>Quit and get your normal pointer back</dd></div>
+              </dl>
+            </aside>
+          </div>
+
+          <div class="help">
+            <h3>If something isn’t right</h3>
+            <dl>
+              <div>
+                <dt>Windows won’t open it at all</dt>
+                <dd>
+                  Smart App Control may be on. It blocks unsigned apps and
+                  <a href="https://support.microsoft.com/windows/smart-app-control-faq-285ea03d-fa88-4d56-882e-6698afdb7003">has no exception for a single app</a>.
+                  Leave it on and use the browser extension instead.
+                </dd>
+              </div>
+              <div>
+                <dt>The window disappeared</dt>
+                <dd>Closing it leaves SteadyHand running. Click its icon near the clock to open it again.</dd>
+              </div>
+              <div>
+                <dt>It clicks when you don’t want it to</dt>
+                <dd>Press Ctrl+Alt+C to turn auto-click off, or choose a longer time, up to 3 seconds.</dd>
+              </div>
+              <div>
+                <dt>The pointer still shakes in one program</dt>
+                <dd>Programs run as administrator, such as Task Manager, hide the mouse from other apps. Games that hide the pointer are left alone too.</dd>
+              </div>
+              <div>
+                <dt>You have steady hands and want to try it</dt>
+                <dd>Pick a practice tremor in the window. It adds a shake to your pointer until you choose Off.</dd>
+              </div>
+              <div>
+                <dt>You want to remove it</dt>
+                <dd>Press Ctrl+Alt+Q to quit, then delete the SteadyHand folder.</dd>
+              </div>
+              <div class="wide">
+                <dt>You want to check the download</dt>
+                <dd>The zip file’s SHA-256 is <code>%WINDOWS_SHA256%</code></dd>
+              </div>
+            </dl>
+          </div>
+        </article>
+      </section>
+
+      <section class="extension wrap" id="extension">
+        <div>
+          <h2>Add the browser extension</h2>
+          <p>It isn’t in the Chrome or Edge stores yet, so for now you load it yourself. You need Chrome, Edge or Brave, version 120 or later.</p>
+          <a class="button" href="downloads/steadyhand-extension.zip" download>Download the extension</a>
+        </div>
+        <ol class="steps">
+          <li><p>Extract the zip file into a folder you will keep.</p></li>
+          <li><p>Open <code>chrome://extensions</code> (in Edge, <code>edge://extensions</code>) and turn on <b>Developer mode</b>.</p></li>
+          <li><p>Choose <b>Load unpacked</b> and pick that folder. A practice page opens.</p></li>
+          <li><p>Press <b>Turn on SteadyHand</b>, then reload any pages you already had open.</p></li>
+        </ol>
+      </section>
+
+      <section class="tests" id="tests">
+        <div class="wrap">
+          <h2>What the tests show so far</h2>
+          <p class="intro">
+            Every result here comes from a simulated tremor, which is more regular than a real hand. SteadyHand has not been tested with
+            people who have a tremor, so expect it to remove less than this.
+          </p>
+          <div class="tests-grid">
+            <table>
+              <caption>The filter, following a hand that traces a spiral</caption>
+              <thead>
+                <tr><th scope="col">Simulated tremor</th><th scope="col">Measured</th><th scope="col">Removed</th><th scope="col">Delay</th></tr>
+              </thead>
+              <tbody>
+                <tr><th scope="row">Parkinsonian, <b>5 Hz</b></th><td>4.99 Hz</td><td>98%</td><td>75 ms</td></tr>
+                <tr><th scope="row">Essential, <b>8 Hz</b></th><td>7.98 Hz</td><td>99%</td><td>58 ms</td></tr>
+                <tr><th scope="row">Severe action, <b>6.5 Hz</b></th><td>6.49 Hz</td><td>99%</td><td>67 ms</td></tr>
+              </tbody>
+            </table>
+            <div class="hits">
+              <h3>The Windows app, clicking 28-pixel targets</h3>
+              <p class="hit-row raw"><span class="dots" aria-hidden="true"><i></i><i></i><i></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i><i class="miss"></i></span> 3 of 8 hit with SteadyHand off</p>
+              <p class="hit-row steady"><span class="dots" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span> 8 of 8 hit with it on</p>
+              <p class="auto">With auto-click on, the same shaking hand rested on a target and clicked it exactly once.</p>
+              <p class="fine">Scripted runs in Wine, a Windows-compatible layer on Linux. The app has not been tested on a Windows PC yet.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="questions wrap">
+        <h2>Questions</h2>
+        <div>
+          <details>
+            <summary>How does it tell a shake from a movement I meant?</summary>
+            <p>
+              By speed. Movements you intend are mostly slower than 3 cycles a second, and hand tremor is usually between 4 and 12.
+              SteadyHand follows both at once with a Kalman filter, 120 times a second. It subtracts the tremor, then cleans up what is left
+              with a notch filter and a low-pass filter. An FFT of the removed signal keeps the filters tuned to your tremor.
+            </p>
+          </details>
+          <details>
+            <summary>Does it send my data anywhere?</summary>
+            <p>No. All three versions do their work on your computer. There is no account and no server, and your movements never leave the device.</p>
+          </details>
+          <details>
+            <summary>Will the pointer feel slow?</summary>
+            <p>There is a short delay, about 60 to 80 thousandths of a second at the default setting. It grows as you raise the steadiness. When no tremor is found, the delay drops to about 17.</p>
+          </details>
+          <details>
+            <summary>How is this different from SteadyMouse?</summary>
+            <p>
+              <a href="https://www.steadymouse.com/">SteadyMouse</a> is an established paid app that smooths the Windows pointer.
+              SteadyHand also measures the tremor’s speed and size, has a spiral test with a report, and works on web pages without Windows.
+            </p>
+          </details>
+          <details>
+            <summary>Does it work on a phone or tablet?</summary>
+            <p>Not in a useful way. When a finger lands, the shake is already part of where it landed. SteadyHand is made for a mouse or trackpad.</p>
+          </details>
+        </div>
+      </section>
+    </main>
+
+    <footer class="foot">
+      <div class="wrap">
+        <p>SteadyHand is an assistive tool, not a medical device, and its readings are not a diagnosis. Made for GenHacks 2026.</p>
+        <nav aria-label="Footer">
+          <a href="app/index.html">Web app</a>
+          <a href="downloads/steadyhand-windows.zip" download>Windows app</a>
+          <a href="downloads/steadyhand-extension.zip" download>Browser extension</a>
+          %SOURCE_LINK%
+        </nav>
+      </div>
+    </footer>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

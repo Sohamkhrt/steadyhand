@@ -1,0 +1,52 @@
+/*
+ * Style tokens. Every colour, font and corner in the app comes from here, and canvas
+ * drawing reads the same names (components/theme.ts).
+ */
+:root {
+  color-scheme: dark;
+  --font: 'Atkinson Hyperlegible Next Variable', system-ui, sans-serif;
+  --bg: #1c2329;
+  --surface: #273038;
+  --surface-up: #35414a;
+  --ink: #eef2f4;
+  --muted: #a3b1bb;
+  --line: #4a5963;
+  --band: rgba(163, 177, 187, 0.11);
+
+  --raw: #ff9d42;
+  --raw-ground: #2c2723;
+  --filtered: #45e0c4;
+  --filtered-ground: #1b2f32;
+  --spiral-ground: #273038;
+  --score-ground: rgb(0 0 0 / 0.16);
+  --miss: #ff5d4d;
+  --on-hit: #08231f;
+  --target: rgb(255 255 255 / 0.09);
+  --target-on: #eef2f4;
+  --on-target: #14191d;
+  --cursor-edge: #0d1215;
+  --cursor-glow: 14;
+
+  --control: #35414a;
+  --control-hover: #42505b;
+  --primary: #45e0c4;
+  --primary-hover: #74ecd6;
+  --on-primary: #08231f;
+  --tab-on: #eef2f4;
+  --on-tab: #1c2329;
+  --select: #ff9d42;
+  --on-select: #2b1600;
+  --track: #56656f;
+  --track-on: #a3b1bb;
+
+  --radius-panel: 14px;
+  --radius-control: 8px;
+  --radius-target: 8px;
+  --control-height: 44px;
+
+  /* Type steps, 1.25 apart */
+  --text-heading: 1.25rem;
+  --text-figure: 1.5625rem;
+  --text-title: 1.95rem;
+  --text-lead: 3.05rem;
+}

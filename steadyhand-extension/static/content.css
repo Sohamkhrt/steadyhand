@@ -1,0 +1,5 @@
+/* Hides the system pointer while SteadyHand draws its own. */
+html[data-steadyhand],
+html[data-steadyhand] * {
+  cursor: none !important;
+}

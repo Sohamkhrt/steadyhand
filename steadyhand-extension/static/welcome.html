@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>SteadyHand practice page</title>
+    <link rel="stylesheet" href="theme.css" />
+    <link rel="stylesheet" href="ui.css" />
+    <link rel="stylesheet" href="welcome.css" />
+  </head>
+  <body>
+    <header>
+      <h1>Steady your pointer on web pages</h1>
+      <p class="lead">SteadyHand filters hand tremor out of your mouse or trackpad movement. It draws a steadied pointer, outlines what you are about to press, and sends your click there.</p>
+      <div class="start">
+        <button class="primary" id="power"></button>
+        <p id="status" class="muted" role="status"></p>
+      </div>
+    </header>
+
+    <section aria-labelledby="practice-title">
+      <div class="practice-head">
+        <h2 id="practice-title">Try it here</h2>
+        <label>Practice tremor <select id="practice"></select></label>
+      </div>
+      <div class="board">
+        <canvas id="trace" aria-hidden="true"></canvas>
+        <p id="reading"></p>
+        <div class="targets">
+          <button data-press="Send message">Send message</button>
+          <button data-press="Confirm">Confirm</button>
+          <button data-press="Close" class="small" aria-label="Close">×</button>
+          <label class="tick"><input type="checkbox" data-press="Remind me" /> Remind me</label>
+          <input type="text" aria-label="Your name" placeholder="Your name" />
+          <input type="range" aria-label="Volume" min="0" max="100" value="30" />
+        </div>
+        <p id="pressed" class="muted" role="status">Press any of these.</p>
+      </div>
+    </section>
+
+    <section class="facts">
+      <div>
+        <h2>What it reads</h2>
+        <p>Pointer movement and clicks, and which control is under the pointer. All of it is processed on your computer. Nothing is sent anywhere, and SteadyHand has no server. The last two seconds of movement stay in memory so the next page starts already tuned, and are gone when you close the browser.</p>
+      </div>
+      <div>
+        <h2>Where it does not work</h2>
+        <p>Outside web pages: other apps, the desktop, browser menus, tabs and the address bar. Browser settings pages and the Chrome Web Store. Built-in video controls, right-click and scrollbars still use your real pointer. If a site misbehaves, turn SteadyHand off for it in the toolbar popup.</p>
+      </div>
+      <div>
+        <h2>What it is not</h2>
+        <p>The tremor readings are measurements, not a medical diagnosis.</p>
+      </div>
+    </section>
+    <script src="welcome.js"></script>
+  </body>
+</html>

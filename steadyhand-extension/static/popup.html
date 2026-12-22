@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>SteadyHand</title>
+    <link rel="stylesheet" href="theme.css" />
+    <link rel="stylesheet" href="ui.css" />
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <label class="switch power"><h1>SteadyHand</h1><input type="checkbox" role="switch" id="enabled" aria-label="SteadyHand on" /></label>
+
+    <figure>
+      <canvas id="trace" aria-hidden="true"></canvas>
+      <figcaption id="reading" aria-live="off"></figcaption>
+    </figure>
+
+    <label for="steadiness" class="row"><span>Steadiness</span><output id="steadiness-value" class="muted"></output></label>
+    <input type="range" id="steadiness" min="0" max="100" step="5" />
+    <p class="muted hint">Higher is steadier, but the pointer follows your hand later.</p>
+
+    <label class="switch" id="site-row"><span id="site-label">On this site</span><input type="checkbox" role="switch" id="site" /></label>
+    <p class="muted hint" id="site-note" hidden></p>
+
+    <label for="practice" class="row practice"><span>Practice tremor</span><select id="practice"></select></label>
+    <p class="muted hint">Adds a shake to your pointer, for trying the filter with a steady hand.</p>
+
+    <footer><a href="welcome.html" target="_blank">Practice page</a><span class="muted" id="shortcut"></span></footer>
+    <script src="popup.js"></script>
+  </body>
+</html>

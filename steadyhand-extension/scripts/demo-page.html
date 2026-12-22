@@ -1,0 +1,12 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Refill request</title><style>
+body{margin:0;background:#fff;color:#1d2a33;font:18px/1.5 Verdana,'DejaVu Sans',sans-serif}
+header{background:#24506b;color:#fff;padding:20px 72px;font-size:22px;font-weight:700}
+main{max-width:640px;margin:44px 72px}h1{font-size:32px;margin:0 0 26px}
+label{display:block;margin:20px 0 6px}select,input[type=text]{width:360px;height:46px;font:inherit;padding:0 12px;border:1px solid #7b8b95;border-radius:4px;background:#fff}
+.pick{display:flex;gap:34px;margin-top:26px}.pick label{margin:0;padding:8px 0}
+.go{display:flex;gap:12px;margin-top:38px}button{font:inherit;height:48px;padding:0 24px;border:0;border-radius:4px;background:#dfe6ea}button.main{background:#24506b;color:#fff}
+</style></head><body><header>Riverside Pharmacy</header><main><h1>Request a refill</h1>
+<label for="m">Medicine</label><select id="m"><option>Choose a medicine</select>
+<label for="n">Note to the pharmacist</label><input type="text" id="n">
+<div class="pick"><label><input type="radio" name="r" checked> Pick up in store</label><label><input type="radio" name="r"> Deliver to my home</label></div>
+<div class="go"><button class="main" id="send">Send request</button><button id="cancel">Cancel request</button></div></main></body></html>
