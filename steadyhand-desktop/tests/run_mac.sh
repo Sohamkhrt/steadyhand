@@ -28,6 +28,7 @@ sleep 5
 screencapture -x mac-window.png || true
 press 1
 press 8
+"$app" --status
 "$app" --status | grep -q '^Turn on; auto-click Off' || { echo "FAIL  switching off by shortcut"; exit 1; }
 press 12
 "$app" --status | grep -q 'not running' || { echo "FAIL  Control+Option+Q"; exit 1; }
