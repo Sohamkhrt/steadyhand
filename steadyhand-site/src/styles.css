@@ -365,6 +365,26 @@ canvas {
   background: var(--score-ground);
 }
 
+.demo-options {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px 24px;
+  width: 100%;
+}
+
+#auto-click input:checked + span {
+  background: var(--filtered);
+  color: var(--on-hit);
+}
+
+/* A finger cannot rest above the screen. */
+@media (any-hover: none) {
+  #auto-click {
+    display: none;
+  }
+}
+
 .score {
   display: flex;
   gap: 24px;

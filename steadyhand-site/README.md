@@ -28,6 +28,7 @@ Run `npm run sync` after changing the web app, the Windows app or the extension,
 | `index.html` | All the words on the page |
 | `src/styles.css` | Layout, and the print version of the install sheet |
 | `src/demo.ts` | Hero demo: scripted hand or visitor's pointer, scoring, drawing |
+| `src/dwell.ts` | Auto-click after resting, with the Windows app's rules |
 | `src/spectrum.ts` | Live tremor chart and readings |
 | `src/pictures.ts` | Button-size picture and spiral |
 | `src/canvas.ts`, `src/main.ts` | Canvas helpers; start-up |

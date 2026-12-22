@@ -1,13 +1,17 @@
 import { color, prepare } from './canvas';
+import { SAMPLE_RATE } from './core/dsp/pipeline';
 import { TREMOR_PRESETS } from './core/dsp/tremorSimulator';
 import { SteadyEngine, type EngineSample } from './core/engine/steadyEngine';
 import { SIDES, TargetTask, type Side } from './core/engine/targetTask';
+import { DwellClicker } from './dwell';
 
 const MOVE_MS = 1100;
 const REST_MS = 550;
 /** How long the pointer stays with a visitor who stops using the demo. */
 const HAND_BACK_MS = 4000;
 const MARK_MS = 900;
+/** How long a visitor rests on the lit button before it is clicked for them. */
+const AUTO_CLICK_S = 2;
 /** A pressed button stays this long, so the result can be seen, then moves. */
 const STAY_MS = 450;
 /** The arrow goes away for good once a visitor has pressed this many buttons. */
@@ -24,8 +28,9 @@ const reach = (u: number) => u * u * u * (10 + u * (6 * u - 15));
  * The hero demo. One hand path plus a simulated tremor runs through the same filter the
  * products use, and every press is judged at both pointers. Until a visitor moves over the
  * stage, a scripted hand reaches for the buttons in turn. A red arrow points at the button to
- * press for a visitor's first few clicks, and each button moves somewhere new once it has been pressed. Only the hand is scripted: the
- * tremor, the steadied path and the scores are computed.
+ * press for a visitor's first few clicks, and each button moves somewhere new once it has been
+ * pressed. Resting the steadied pointer on the button presses it too. Only the hand is
+ * scripted: the tremor, the steadied path and the scores are computed.
  */
 export class HeroDemo {
   readonly engine = new SteadyEngine();
@@ -42,6 +47,8 @@ export class HeroDemo {
 
   private visitor = false;
   private leftAt: number | null = null;
+  private readonly dwell = new DwellClicker(AUTO_CLICK_S);
+  private autoClick = true;
   private visitorClicks = 0;
   private from = { x: 0, y: 0 };
   private legStart = 0;
@@ -53,10 +60,14 @@ export class HeroDemo {
     // Opens on the strongest preset, where the difference is easiest to see.
     const severe = TREMOR_PRESETS[3];
     this.engine.setTremor({ preset: severe.id, frequencyHz: severe.frequencyHz, amplitudePx: severe.amplitudePx });
-    this.engine.onSample((s) => this.task.sample(s));
+    this.engine.onSample((s) => {
+      this.task.sample(s);
+      this.timeRest(s);
+    });
     new ResizeObserver(() => this.layout()).observe(this.stage);
     this.layout();
     this.buildPresets();
+    this.listenForAutoClick();
     this.listen();
     this.restart(false);
   }
@@ -90,8 +101,9 @@ export class HeroDemo {
   }
 
   private instruction(visitor: boolean): string {
-    if (visitor) return 'Both pointers follow your hand. Only the teal one is steadied.';
     const canTry = matchMedia('(any-hover: hover)').matches;
+    if (visitor && canTry && this.autoClick) return `Click the button, or rest the teal pointer on it for ${AUTO_CLICK_S} seconds.`;
+    if (visitor) return 'Both pointers follow your hand. Only the teal one is steadied.';
     if (this.reducedMotion) return canTry ? 'Move your pointer here to try it.' : 'Each tap gets a simulated shake.';
     return canTry ? 'A scripted hand is moving. Move your pointer here to take over.' : 'A scripted hand with a simulated tremor. Tap to take over.';
   }
@@ -130,9 +142,27 @@ export class HeroDemo {
     if (this.visitor) this.visitorClicks++;
     const index = this.task.active;
     this.task.press(this.engine.current);
+    this.dwell.cancel(this.engine.current);
     this.targets[index].classList.toggle('hit', this.task.marks.filtered!.hit);
     this.leaving = { index, at: performance.now() + STAY_MS };
     this.showState();
+  }
+
+  /** Presses the lit button once a visitor's steadied pointer has rested on it. */
+  private timeRest(s: EngineSample): void {
+    if (!this.visitor || this.leftAt !== null || !this.autoClick) return;
+    const lit = this.targets[this.task.active];
+    const onButton = Math.abs(s.x - lit.offsetLeft) <= lit.offsetWidth / 2 && Math.abs(s.y - lit.offsetTop) <= lit.offsetHeight / 2;
+    if (this.dwell.advance(s, 1 / SAMPLE_RATE, onButton)) this.press();
+  }
+
+  private listenForAutoClick(): void {
+    for (const input of document.querySelectorAll<HTMLInputElement>('#auto-click input'))
+      input.addEventListener('change', () => {
+        this.autoClick = input.value === 'on';
+        this.dwell.cancel(this.engine.current);
+        this.note.textContent = this.instruction(this.visitor);
+      });
   }
 
   /** Moves the pressed button to a new place, well away from the others. */
@@ -224,6 +254,7 @@ export class HeroDemo {
       if (!this.visitor) this.restart(true);
       const p = at(e);
       engine.jumpTo(p.x, p.y);
+      this.dwell.cancel(engine.current);
     };
     const move = (event: Event) => {
       const e = event as PointerEvent;
@@ -238,6 +269,7 @@ export class HeroDemo {
     const leave = () => {
       inside = false;
       this.leftAt = performance.now();
+      this.dwell.cancel(engine.current);
     };
 
     // Chrome reports pointerrawupdate in the top page's coordinates inside an iframe.
@@ -268,6 +300,7 @@ export class HeroDemo {
     this.trail(ctx, trail, (s) => [s.rawX, s.rawY], color.raw, 2);
     this.trail(ctx, trail, (s) => [s.x, s.y], color.steady, 4);
     for (const side of SIDES) this.mark(ctx, side, now);
+    this.ring(ctx, current.x, current.y, this.dwell.progress);
     this.cursor(ctx, current.rawX, current.rawY, color.raw);
     this.cursor(ctx, current.x, current.y, color.steady);
   }
@@ -315,6 +348,22 @@ export class HeroDemo {
       ctx.lineTo(m.x - 10, m.y + 10);
     }
     ctx.stroke();
+    ctx.restore();
+  }
+
+  /** Fills around the steadied pointer before an automatic click. */
+  private ring(ctx: CanvasRenderingContext2D, x: number, y: number, progress: number): void {
+    if (progress <= 0) return;
+    const start = -Math.PI / 2;
+    ctx.save();
+    ctx.lineCap = 'butt';
+    for (const [stroke, width, turn] of [[color.edge, 10, 1], [color.steady, 6, progress]] as const) {
+      ctx.beginPath();
+      ctx.arc(x, y, 25, start, start + 2 * Math.PI * turn);
+      ctx.strokeStyle = stroke;
+      ctx.lineWidth = width;
+      ctx.stroke();
+    }
     ctx.restore();
   }
 

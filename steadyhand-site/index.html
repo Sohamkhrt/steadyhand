@@ -70,8 +70,15 @@
               <div class="raw"><dt>Shaking clicks</dt><dd id="score-raw">No clicks yet</dd></div>
               <div class="steady"><dt>Steadied clicks</dt><dd id="score-steady">No clicks yet</dd></div>
             </dl>
-            <fieldset class="segments" id="presets"><legend>Simulated tremor</legend></fieldset>
             <button class="button small" id="pause" type="button">Pause</button>
+            <div class="demo-options">
+              <fieldset class="segments" id="presets"><legend>Simulated tremor</legend></fieldset>
+              <fieldset class="segments" id="auto-click">
+                <legend>Auto-click after resting</legend>
+                <label><input type="radio" name="auto" value="off" /><span>Off</span></label>
+                <label><input type="radio" name="auto" value="on" checked /><span>2 seconds</span></label>
+              </fieldset>
+            </div>
           </div>
         </div>
       </section>
