@@ -1,0 +1,22 @@
+[Desktop Entry]
+Type=Application
+Name=SteadyHand
+Comment=Takes hand tremor out of the mouse pointer
+Exec=steadyhand
+Icon=steadyhand
+Categories=Utility;Accessibility;
+Keywords=tremor;mouse;pointer;accessibility;
+StartupWMClass=steadyhand
+Actions=toggle;auto-click;quit;
+
+[Desktop Action toggle]
+Name=Turn on or off
+Exec=steadyhand --toggle
+
+[Desktop Action auto-click]
+Name=Auto-click on or off
+Exec=steadyhand --auto-click
+
+[Desktop Action quit]
+Name=Quit and restore the normal pointer
+Exec=steadyhand --quit

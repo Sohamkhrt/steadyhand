@@ -1,0 +1,8 @@
+build/
+installed/
+*.dmg
+*.deb
+*.AppImage
+*.tar
+mac-window.png
+linux-window.png

@@ -1,0 +1,128 @@
+# Builds the Mac and Linux apps, runs them on real systems with a shaking mouse, and keeps the files.
+name: Mac and Linux apps
+
+on:
+  push:
+    paths: ['steadyhand-desktop/**', 'steadyhand-windows/src/core/**', 'steadyhand-windows/src/dsp/**', '.github/workflows/desktop.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: steadyhand-desktop
+
+jobs:
+  mac:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Get Qt
+        run: pipx run aqtinstall install-qt mac desktop 6.8.3 clang_64 --archives qtbase -O "$RUNNER_TEMP/Qt"
+      - name: Build
+        run: |
+          packaging/build_mac.sh "$RUNNER_TEMP/Qt/6.8.3/macos" "$PWD/steadyhand-mac.dmg"
+          build/session_test
+          tar cf mac-tests.tar build/pointer_test
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: steadyhand-mac
+          path: |
+            steadyhand-desktop/steadyhand-mac.dmg
+            steadyhand-desktop/mac-tests.tar
+
+  test-mac:
+    needs: mac
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26, macos-15-intel]
+        mode: [steady, auto]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: {name: steadyhand-mac, path: steadyhand-desktop}
+      - run: tests/run_mac.sh ${{ matrix.mode }} steadyhand-mac.dmg mac-tests.tar
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: screens-${{ matrix.os }}-${{ matrix.mode }}
+          path: steadyhand-desktop/*.png
+
+  linux:
+    strategy:
+      matrix:
+        include:
+          - {os: ubuntu-22.04, arch: x86_64}
+          - {os: ubuntu-22.04-arm, arch: arm64}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Get Qt
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq qt6-base-dev qt6-base-dev-tools libqt6svg6-dev libgl1-mesa-dev libx11-dev libxcb-cursor0
+      - name: Build
+        run: |
+          cmake -B build && cmake --build build -j4 --target steadyhand session_test pointer_test
+          build/session_test
+          (cd build && cpack && mv *.deb ../steadyhand-linux-${{ matrix.arch }}.deb)
+          packaging/build_appimage.sh build steadyhand-linux-${{ matrix.arch }}.AppImage
+          tar cf linux-tests.tar build/pointer_test
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: steadyhand-linux-${{ matrix.arch }}
+          path: |
+            steadyhand-desktop/*.deb
+            steadyhand-desktop/*.AppImage
+            steadyhand-desktop/linux-tests.tar
+
+  test-linux:
+    needs: linux
+    strategy:
+      fail-fast: false
+      matrix:
+        session: [x11, wayland]
+        mode: [steady, auto]
+        package: [deb, AppImage]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: {name: steadyhand-linux-x86_64, path: steadyhand-desktop}
+      - name: Install
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xserver-xorg-core xserver-xorg-video-dummy xserver-xorg-input-libinput openbox sway xwayland imagemagick grim xdotool libqt6widgets6 libqt6network6 >/dev/null
+          if [ ${{ matrix.package }} = deb ]; then sudo apt-get install -y ./steadyhand-linux-x86_64.deb; fi
+          chmod +x *.AppImage; tar xf linux-tests.tar
+      - name: Ask for permission
+        run: |
+          # As an ordinary user, with pkexec answered. The test machine has nobody sitting at it, so
+          # this can check that the rule is in place, but not that it opens the mouse.
+          if [ ${{ matrix.package }} = AppImage ]; then
+            printf '#!/bin/sh\nexec sudo "$@"\n' | sudo tee /usr/local/bin/pkexec >/dev/null; sudo chmod +x /usr/local/bin/pkexec
+            Xvfb :8 >/dev/null 2>&1 & export DISPLAY=:8; sleep 2
+            app=./steadyhand-linux-x86_64.AppImage
+            $app &
+            for i in 1 2 3 4 5 6 7 8 9 10; do sleep 1; if $app --status | grep '^Allow access'; then break; fi; done
+            $app --status | grep '^Allow access'
+            $app --toggle; sleep 4
+            $app --quit
+            cmp /etc/udev/rules.d/70-steadyhand.rules packaging/70-steadyhand.rules
+          fi
+          udevadm info /dev/uinput | grep -q ':uaccess:'
+      - name: Test
+        run: |
+          app=/usr/bin/steadyhand
+          if [ ${{ matrix.package }} = AppImage ]; then app=$PWD/steadyhand-linux-x86_64.AppImage; fi
+          sudo tests/run_linux.sh ${{ matrix.session }} ${{ matrix.mode }} $app $PWD/build/pointer_test || { tail -40 /tmp/session.log; exit 1; }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: matrix.session == 'x11' && matrix.mode == 'steady' && matrix.package == 'deb'
+        with:
+          name: screens-linux
+          path: steadyhand-desktop/linux-window.png
