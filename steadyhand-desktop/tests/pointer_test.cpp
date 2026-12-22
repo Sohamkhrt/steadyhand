@@ -260,7 +260,9 @@ void testAutoClick() {
 void testCrash() {
     QProcess::startDetached(program, {"--toggle"});
     wait(4);
-    check(app("status").startsWith("Turn off"), "it starts again and turns on");
+    const QString status = app("status");
+    std::printf("      %s\n", qPrintable(status));
+    check(status.startsWith("Turn off"), "it starts again and turns on");
     slide(-20);
     QProcess::execute("pkill", {"-9", "-i", "-x", "steadyhand"});
     wait(1);

@@ -25,13 +25,15 @@ choose 'Practice tremor: Severe' || osascript -e 'tell application "System Event
 sleep 4
 "$app" --status
 screencapture -x mac-window.png || true
+press 1
+press 8
+"$app" --status | grep -q '^Turn on; auto-click Off' || { echo "FAIL  switching off by shortcut"; exit 1; }
 press 12
 "$app" --status | grep -q 'not running' || { echo "FAIL  Control+Option+Q"; exit 1; }
 
 export DYLD_FRAMEWORK_PATH=$PWD/installed/SteadyHand.app/Contents/Frameworks
 export QT_PLUGIN_PATH=$PWD/installed/SteadyHand.app/Contents/PlugIns
 for attempt in 1 2 3; do
-    defaults delete io.github.sohamkhrt.steadyhand 2>/dev/null || true
     "$app" &
     sleep 4
     result=0
