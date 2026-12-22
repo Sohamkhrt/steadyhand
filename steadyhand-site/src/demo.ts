@@ -8,6 +8,14 @@ const REST_MS = 550;
 /** How long the pointer stays with a visitor who stops using the demo. */
 const HAND_BACK_MS = 4000;
 const MARK_MS = 900;
+/** A pressed button stays this long, so the result can be seen, then moves. */
+const STAY_MS = 450;
+/** The arrow goes away for good once a visitor has pressed this many buttons. */
+const HINT_CLICKS = 4;
+/** Room the arrow and its label need above or below a button, px. */
+const HINT_ROOM = 88;
+/** Room kept for the note at the bottom of the stage, px. */
+const NOTE_ROOM = 84;
 
 /** Smooth start and stop, the usual shape of a deliberate reach. */
 const reach = (u: number) => u * u * u * (10 + u * (6 * u - 15));
@@ -15,7 +23,8 @@ const reach = (u: number) => u * u * u * (10 + u * (6 * u - 15));
 /**
  * The hero demo. One hand path plus a simulated tremor runs through the same filter the
  * products use, and every press is judged at both pointers. Until a visitor moves over the
- * stage, a scripted hand reaches for the buttons in turn. Only the hand is scripted: the
+ * stage, a scripted hand reaches for the buttons in turn. A red arrow points at the button to
+ * press for a visitor's first few clicks, and each button moves somewhere new once it has been pressed. Only the hand is scripted: the
  * tremor, the steadied path and the scores are computed.
  */
 export class HeroDemo {
@@ -24,6 +33,7 @@ export class HeroDemo {
   private readonly canvas = document.querySelector<HTMLCanvasElement>('#stage-canvas')!;
   private readonly stage = document.querySelector<HTMLElement>('#stage')!;
   private readonly note = document.querySelector<HTMLElement>('#stage-note')!;
+  private readonly hint = document.querySelector<HTMLElement>('#hint')!;
   private readonly targets = [...this.stage.querySelectorAll<HTMLElement>('.target')];
   private readonly scores: Record<Side, HTMLElement> = {
     raw: document.querySelector<HTMLElement>('#score-raw')!,
@@ -32,8 +42,11 @@ export class HeroDemo {
 
   private visitor = false;
   private leftAt: number | null = null;
+  private visitorClicks = 0;
   private from = { x: 0, y: 0 };
   private legStart = 0;
+  /** The button that was just pressed and is about to move. */
+  private leaving: { index: number; at: number } | null = null;
   private hand = { x: 0, y: 0 };
 
   constructor(private readonly reducedMotion: boolean) {
@@ -53,6 +66,7 @@ export class HeroDemo {
     if (this.visitor && this.leftAt !== null && now - this.leftAt > HAND_BACK_MS && !this.reducedMotion) this.restart(false);
     if (!this.visitor && !this.reducedMotion) this.moveScriptedHand(now);
     this.engine.advanceTo(now);
+    if (this.leaving && now >= this.leaving.at) this.relocate();
     this.draw(now);
   }
 
@@ -76,10 +90,10 @@ export class HeroDemo {
   }
 
   private instruction(visitor: boolean): string {
-    if (visitor) return 'Click the lit button. Both pointers follow your hand.';
+    if (visitor) return 'Both pointers follow your hand. Only the teal one is steadied.';
     const canTry = matchMedia('(any-hover: hover)').matches;
-    if (this.reducedMotion) return canTry ? 'Move your pointer here to try it.' : 'Try this on a computer with a mouse.';
-    return canTry ? 'A scripted hand is moving. Move your pointer here to take over.' : 'A scripted hand with a simulated tremor.';
+    if (this.reducedMotion) return canTry ? 'Move your pointer here to try it.' : 'Each tap gets a simulated shake.';
+    return canTry ? 'A scripted hand is moving. Move your pointer here to take over.' : 'A scripted hand with a simulated tremor. Tap to take over.';
   }
 
   private layout(): void {
@@ -93,6 +107,7 @@ export class HeroDemo {
         done: '',
       })),
     );
+    this.pointHint();
   }
 
   private moveScriptedHand(now: number): void {
@@ -111,8 +126,58 @@ export class HeroDemo {
   }
 
   private press(): void {
+    if (this.leaving) this.relocate();
+    if (this.visitor) this.visitorClicks++;
+    const index = this.task.active;
     this.task.press(this.engine.current);
+    this.targets[index].classList.toggle('hit', this.task.marks.filtered!.hit);
+    this.leaving = { index, at: performance.now() + STAY_MS };
     this.showState();
+  }
+
+  /** Moves the pressed button to a new place, well away from the others. */
+  private relocate(): void {
+    const el = this.targets[this.leaving!.index];
+    this.leaving = null;
+    const { clientWidth: w, clientHeight: h } = this.stage;
+    const marginX = Math.max(el.offsetWidth / 2, 72) + 8;
+    const marginY = el.offsetHeight / 2 + 12;
+    const others = this.targets.filter((t) => t !== el).map((t) => ({ x: t.offsetLeft, y: t.offsetTop, w: t.offsetWidth }));
+    const taken = [...others, { x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth }];
+    let best = { x: w / 2, y: h / 2 };
+    let bestRoom = -1;
+    for (let i = 0; i < 24; i++) {
+      const p = { x: marginX + Math.random() * (w - 2 * marginX), y: marginY + Math.random() * (h - marginY - NOTE_ROOM) };
+      // In button sizes: below 1, the two would touch.
+      const room = Math.min(
+        ...taken.map((t) => Math.max(Math.abs(p.x - t.x) / ((el.offsetWidth + t.w) / 2 + 12), Math.abs(p.y - t.y) / (el.offsetHeight + 12))),
+      );
+      if (room > bestRoom) [best, bestRoom] = [p, room];
+    }
+    el.style.setProperty('--x', `${(100 * best.x) / w}%`);
+    el.style.setProperty('--y', `${(100 * best.y) / h}%`);
+    el.classList.remove('hit', 'moved');
+    void el.offsetWidth; // restarts the fade
+    el.classList.add('moved');
+    this.layout();
+  }
+
+  /** Puts the arrow above the lit button, or below it when there is no room or a button is in the way. */
+  private pointHint(): void {
+    this.hint.hidden = this.visitorClicks >= HINT_CLICKS;
+    if (this.hint.hidden) return;
+    const el = this.targets[this.task.active];
+    const blocked = this.targets.some((t) => {
+      const up = el.offsetTop - t.offsetTop;
+      return t !== el && up > 0 && up < HINT_ROOM + 14 && Math.abs(t.offsetLeft - el.offsetLeft) < 130;
+    });
+    const roomAbove = el.offsetTop - el.offsetHeight / 2 >= HINT_ROOM;
+    const roomBelow = el.offsetTop + HINT_ROOM + 14 <= this.stage.clientHeight - 44;
+    this.hint.classList.toggle('below', !roomAbove || (blocked && roomBelow));
+    this.hint.style.left = `${el.offsetLeft}px`;
+    this.hint.style.top = `${el.offsetTop}px`;
+    const verb = matchMedia('(any-hover: hover)').matches ? 'clicking' : 'tapping';
+    this.hint.firstElementChild!.textContent = this.visitor && this.visitorClicks > 0 ? 'Now this one' : `Try ${verb} here`;
   }
 
   private showState(): void {
@@ -121,6 +186,7 @@ export class HeroDemo {
       const { hits, presses } = this.task.score(side);
       this.scores[side].textContent = presses ? `${hits} of ${presses} hit` : 'No clicks yet';
     }
+    this.pointHint();
   }
 
   private buildPresets(): void {
@@ -184,6 +250,15 @@ export class HeroDemo {
       enter(e);
       engine.advanceTo(performance.now());
       this.press();
+    });
+    // A finger has no hover, so each tap places both pointers there and presses.
+    stage.addEventListener('click', (e) => {
+      if ((e as PointerEvent).pointerType !== 'touch') return;
+      if (!this.visitor) this.restart(true);
+      const p = at(e as PointerEvent);
+      engine.jumpTo(p.x, p.y);
+      this.press();
+      this.leftAt = performance.now();
     });
   }
 
