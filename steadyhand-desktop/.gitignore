@@ -4,4 +4,5 @@ installed/
 *.deb
 *.AppImage
 *.tar
-window.png
+mac-window.png
+linux-window.png

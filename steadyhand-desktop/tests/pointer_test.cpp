@@ -256,6 +256,19 @@ void testAutoClick() {
     check(board->presses == 0, "it switches off, clicks", board->presses);
 }
 
+/** The system must take the mouse back by itself if the app dies while steadying. */
+void testCrash() {
+    QProcess::startDetached(program, {"--toggle"});
+    wait(4);
+    check(app("status").startsWith("Turn off"), "it starts again and turns on");
+    slide(-20);
+    QProcess::execute("pkill", {"-9", "-i", "-x", "steadyhand"});
+    wait(1);
+    check(app("status") == "SteadyHand is not running", "it is killed while steadying");
+    slide(-20);
+    checkUntouched("and the mouse works as normal");
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -289,6 +302,7 @@ int main(int argc, char** argv) {
     wait(1);
     checkUntouched("quitting makes the mouse normal again");
     check(app("status") == "SteadyHand is not running", "and it is gone");
+    if (QString(argv[2]) == "steady") testCrash();
     std::printf("longest pause in the hand: %.0f ms\n", longestPause * 1000);
     std::printf(failures ? "%d FAILED\n" : "all passed\n", failures);
     if (failures && longestPause > 0.06) return 3;

@@ -25,6 +25,21 @@ sleep 1
 "$app" &
 sleep 2
 result=0
-"$test" "$app" "$mode" || result=$?
+if [ "$session" = x11 ]; then
+    # The shortcuts, and a picture of the window at work.
+    xdotool key ctrl+alt+s; sleep 0.5; "$app" --status
+    "$app" --status | grep -q '^Turn off; auto-click Off' || { echo "FAIL  Ctrl+Alt+S"; result=1; }
+    xdotool key ctrl+alt+c; sleep 0.5
+    "$app" --status | grep -q 'auto-click 2 s' || { echo "FAIL  Ctrl+Alt+C"; result=1; }
+    window=$(xdotool search --name '^SteadyHand$' | tail -1)
+    xdotool mousemove --window "$window" 342 464; sleep 0.3
+    xdotool click 1; sleep 4
+    import -window "$window" "$here/../linux-window.png"
+    "$app" --status
+    xdotool mousemove --window "$window" 58 464 click 1; sleep 0.3
+    xdotool key ctrl+alt+c ctrl+alt+s; sleep 0.5
+    "$app" --status | grep -q '^Turn on; auto-click Off' || { echo "FAIL  switching off by shortcut"; result=1; }
+fi
+"$test" "$app" "$mode" || result=1
 kill $session_pid 2>/dev/null || true
 exit $result

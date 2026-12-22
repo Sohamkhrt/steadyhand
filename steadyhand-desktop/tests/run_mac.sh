@@ -11,13 +11,29 @@ tar xf "$3"
 app=$PWD/installed/SteadyHand.app/Contents/MacOS/SteadyHand
 sw_vers -productVersion
 uname -m
+press() { osascript -e "tell application \"System Events\" to key code $1 using {control down, option down}"; sleep 1; }
+choose() { osascript -e "tell application \"System Events\" to tell process \"SteadyHand\" to click (first UI element of window 1 whose description is \"$1\" or title is \"$1\")"; }
+
+# The shortcuts, and a picture of the window at work.
+"$app" &
+sleep 4
+press 1
+press 8
+"$app" --status
+"$app" --status | grep -q '^Turn off; auto-click 2 s' || { echo "FAIL  Control+Option+S and C"; exit 1; }
+choose 'Practice tremor: Severe' || osascript -e 'tell application "System Events" to tell process "SteadyHand" to get {role, title, description} of every UI element of window 1' || true
+sleep 4
+"$app" --status
+screencapture -x mac-window.png || true
+press 12
+"$app" --status | grep -q 'not running' || { echo "FAIL  Control+Option+Q"; exit 1; }
+
 export DYLD_FRAMEWORK_PATH=$PWD/installed/SteadyHand.app/Contents/Frameworks
 export QT_PLUGIN_PATH=$PWD/installed/SteadyHand.app/Contents/PlugIns
 for attempt in 1 2 3; do
-    defaults delete io.github.sohamkhrt.SteadyHand 2>/dev/null || true
+    defaults delete io.github.sohamkhrt.steadyhand 2>/dev/null || true
     "$app" &
     sleep 4
-    screencapture -x window.png || true
     result=0
     build/pointer_test "$app" "$1" || result=$?
     [ $result = 3 ] || break
