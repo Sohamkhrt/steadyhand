@@ -5,23 +5,9 @@ jobs:
   mac:
     strategy: {fail-fast: false, matrix: {os: [macos-15, macos-26]}}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 10
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - run: |
-          sw_vers; csrutil status; cd probe
-          clang++ -std=c++20 -fobjc-arc probe.mm -o probe -framework ApplicationServices -framework IOKit -framework Foundation
-          clang++ hold.mm -o probe-hold -framework ApplicationServices
-          sudo sqlite3 "/Library/Application Support/com.apple.TCC/TCC.db" "select service,client,auth_value from access" || true
-          echo "--- plain"; perl -e 'alarm 60; exec @ARGV' ./probe || true
-          cp probe probe-ent; codesign -f -s - --entitlements ent.plist probe-ent
-          echo "--- entitled, root"; sudo perl -e 'alarm 60; exec @ARGV' ./probe-ent || true
-  linux:
-    strategy: {fail-fast: false, matrix: {os: [ubuntu-24.04, ubuntu-22.04]}}
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 10
-    steps:
-      - run: |
-          uname -r; sudo modprobe uinput; sudo modprobe vkms; ls -l /dev/uinput /dev/input /dev/dri
-          sudo apt-get update -qq; sudo apt-get install -y -qq linux-modules-extra-$(uname -r) | tail -1
-          sudo modprobe uinput; sudo modprobe evdev; sudo modprobe mousedev; sudo modprobe vkms; ls -l /dev/uinput /dev/input /dev/dri; systemctl is-active systemd-udevd systemd-logind; loginctl
+          cd probe; clang++ -std=c++20 -fobjc-arc probe.mm -o probe -framework ApplicationServices -framework IOKit
+          echo RESULTS; perl -e 'alarm 60; exec @ARGV' ./probe || true
