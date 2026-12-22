@@ -3,11 +3,17 @@ on: {push: {branches: [mac-linux], paths: ['probe/**', '.github/workflows/probe.
 permissions: {contents: read}
 jobs:
   mac:
-    strategy: {fail-fast: false, matrix: {os: [macos-15, macos-26]}}
+    strategy: {fail-fast: false, matrix: {os: [macos-15, macos-26, macos-15-intel]}}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 5
+    timeout-minutes: 6
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - run: |
-          cd probe; clang++ -std=c++20 -fobjc-arc probe.mm -o probe -framework ApplicationServices -framework IOKit
-          echo RESULTS; perl -e 'alarm 60; exec @ARGV' ./probe || true
+          cd probe; echo RESULTS; csrutil status; uname -m; nvram boot-args || true
+          for d in /usr/libexec /usr/bin /usr/sbin /System/Library/CoreServices /System/Library/PrivateFrameworks /System/iOSSupport /Applications/Xcode.app/Contents/Developer; do
+            find $d -type f -perm +111 -size -20000k 2>/dev/null; done | head -40000 > files
+          wc -l files
+          perl -e 'alarm 150; exec @ARGV' xargs -P 8 -n 40 grep -l -a -E "com.apple.developer.hid.virtual.device|com.apple.hid.manager.user-access-device|hid.*user-device" < files | tee hits || true
+          for f in $(head -12 hits); do echo "== $f"; codesign -d --entitlements - "$f" 2>/dev/null | grep -a -i -A2 "hid" | head; done
+          clang -fobjc-arc -dynamiclib -arch x86_64 -arch arm64 -arch arm64e vmouse.m -o vmouse.dylib -framework Foundation -framework IOKit && codesign -f -s - vmouse.dylib
+          for f in $(head -12 hits); do echo "-- run $f"; echo "0 5 0" | sudo DYLD_INSERT_LIBRARIES=$PWD/vmouse.dylib perl -e 'alarm 5; exec @ARGV' "$f" 2>&1 | head -4 || true; echo "0 5 0" | sudo env DYLD_INSERT_LIBRARIES=$PWD/vmouse.dylib "$f" 2>&1 </dev/null | head -3 & sleep 2; done
