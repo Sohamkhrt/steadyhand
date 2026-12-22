@@ -1,0 +1,283 @@
+/**
+ * Checks the finished app from outside, as another program. Plays a shaky hand into the
+ * system's own mouse input, below SteadyHand, and clicks small targets in a real window.
+ *
+ * Usage: pointer_test <SteadyHand program> steady|auto
+ * SteadyHand must be running and off. The desktop's mouse acceleration must be off.
+ */
+#include <QApplication>
+#include <QCursor>
+#include <QElapsedTimer>
+#include <QMouseEvent>
+#include <QPainter>
+#include <QProcess>
+#include <QScreen>
+#include <QThread>
+#include <QWidget>
+
+#include <cmath>
+#include <cstdio>
+#include <random>
+
+#include "dsp/pipeline.h"
+#include "dsp/tremor_simulator.h"
+#include "hand.h"
+
+namespace {
+
+constexpr int kTarget = 28, kClicks = 8;
+int failures = 0;
+double playedHz = 0;  // the simulated rate wanders, so measure what was really played
+QString program;
+
+void check(bool ok, const char* what, double got = 0) {
+    std::printf("%s  %s (%.1f)\n", ok ? "ok  " : "FAIL", what, got);
+    std::fflush(stdout);
+    failures += !ok;
+}
+
+/** Fills the screen and counts what a program would receive. */
+class Board : public QWidget {
+public:
+    QRect target;
+    int hits = 0, presses = 0;
+
+protected:
+    void mousePressEvent(QMouseEvent* e) override {
+        if (e->button() != Qt::LeftButton) return;
+        presses++;
+        pressed_ = target.contains(e->globalPosition().toPoint());
+    }
+    void mouseReleaseEvent(QMouseEvent* e) override {
+        hits += pressed_ && target.contains(e->globalPosition().toPoint());
+        pressed_ = false;
+    }
+    void paintEvent(QPaintEvent*) override {
+        QPainter p(this);
+        p.fillRect(rect(), Qt::white);
+        p.fillRect(target.translated(-mapToGlobal(QPoint(0, 0))), Qt::blue);
+    }
+
+private:
+    bool pressed_ = false;
+};
+
+Board* board;
+QRect screen;
+
+double seconds() {
+    static QElapsedTimer timer;
+    if (!timer.isValid()) timer.start();
+    return double(timer.nsecsElapsed()) / 1e9;
+}
+
+void waitUntil(double t) {
+    do {
+        QCoreApplication::processEvents();
+        QThread::usleep(500);
+    } while (seconds() < t);
+}
+void wait(double s) { waitUntil(seconds() + s); }
+
+QPoint cursor() { return QCursor::pos(); }
+
+QString app(const QString& command) {
+    QProcess p;
+    p.start(program, {"--" + command});
+    while (p.state() != QProcess::NotRunning) wait(0.02);
+    wait(0.3);
+    return QString::fromUtf8(p.readAllStandardOutput()).trimmed();
+}
+
+/** A hand that shakes around the place it aims for, 120 times a second. */
+struct Hand {
+    double amplitude;
+    steady::TremorSimulator tremor{120};
+    steady::Point aim{}, sent{};
+    double next = seconds();
+    steady::TremorPipeline meter{steady::tuningFor(steady::kDefaultSteadiness)};
+
+    void step() {
+        const steady::Point s = tremor.next({L"", 5, amplitude});
+        const int dx = int(std::lround(aim.x + s.x - sent.x)), dy = int(std::lround(aim.y + s.y - sent.y));
+        sent.x += dx;
+        sent.y += dy;
+        if (dx || dy) mouse::move(dx, dy);
+        meter.process(sent.x, sent.y);
+        if (meter.reading()) playedHz = meter.reading()->peakHz.value_or(0);
+        next = std::fmax(next + 1 / 120.0, seconds() - 0.05);
+        waitUntil(next);
+    }
+
+    void rest(double s) {
+        for (int i = 0; i < s * 120; i++) step();
+    }
+
+    /** Moves towards a place on screen the way a person does: look at the cursor, then correct. */
+    void reach(QPoint to) {
+        for (int pass = 0; pass < 3; pass++) {
+            double mx = 0, my = 0;
+            for (int i = 0; i < 48; i++) {
+                step();
+                mx += cursor().x() / 48.0;
+                my += cursor().y() / 48.0;
+            }
+            const steady::Point from = aim, by{to.x() - mx, to.y() - my};
+            for (int i = 1; i <= 50; i++) {
+                const double u = i / 50.0, e = u * u * u * (10 - 15 * u + 6 * u * u);
+                aim = {from.x + by.x * e, from.y + by.y * e};
+                step();
+            }
+        }
+        rest(0.17);
+    }
+};
+
+QPoint placeTarget(double x, double y) {
+    const QPoint centre(screen.left() + int(x * screen.width()), screen.top() + int(y * screen.height()));
+    board->target = QRect(centre - QPoint(kTarget / 2, kTarget / 2), QSize(kTarget, kTarget));
+    board->hits = board->presses = 0;
+    board->update();
+    return centre;
+}
+
+int clickTargets(double amplitude) {
+    Hand hand{amplitude};
+    std::minstd_rand random(7);
+    std::uniform_real_distribution<double> place(0.2, 0.8);
+    int hits = 0;
+    for (int n = 0; n < kClicks; n++) {
+        const double x = place(random), y = place(random);
+        hand.reach(placeTarget(x, y));
+        mouse::left(true);
+        hand.rest(0.1);
+        mouse::left(false);
+        wait(0.03);
+        hand.next = seconds();
+        hits += board->hits;
+    }
+    return hits;
+}
+
+/** How far the cursor has gone, moments after the mouse moved 60 steps. */
+int immediateMove() {
+    const QPoint a = cursor();
+    mouse::move(60, 0);
+    wait(0.02);
+    const int moved = cursor().x() - a.x();
+    mouse::move(-60, 0);
+    wait(0.2);
+    return moved;
+}
+
+void slide(int steps) {
+    for (int i = 0; i < std::abs(steps); i++) mouse::move(steps > 0 ? 4 : -4, 0), wait(0.008);
+    wait(0.9);
+}
+
+void testSteadying(bool canWarp) {
+    const int off = clickTargets(32);
+    check(off <= kClicks / 2, "off: a shaking hand misses most targets, hits", off);
+
+    app("toggle");
+    check(app("status").startsWith("Turn off"), "it turns on");
+    const int on = clickTargets(32);
+    check(on == kClicks, "on: the same hand hits every target, hits", on);
+    const QString status = app("status");
+    std::printf("      played %.1f Hz; %s\n", playedHz, qPrintable(status));
+    check(status.contains("Hz tremor"), "on: it measures the shake");
+
+    wait(3.5);  // let the old tremor leave the history and the clock stop
+    if (canWarp) {
+        const QPoint to = screen.center();
+        QCursor::setPos(to);
+        wait(0.5);
+        check((cursor() - to).manhattanLength() <= 1, "on: another program can move the cursor", cursor().x());
+    }
+    placeTarget(0.5, 0.5);
+    slide(-40);
+    const int from = cursor().x();
+    slide(50);
+    check(std::abs(cursor().x() - from - 200) <= 1, "on: a steady hand lands exactly where it aims, moved", cursor().x() - from);
+    const int dragFrom = cursor().x();
+    mouse::left(true);
+    slide(-50);
+    mouse::left(false);
+    wait(0.1);
+    check(cursor().x() - dragFrom < -170 && board->presses == 1, "on: dragging works, moved", cursor().x() - dragFrom);
+
+    app("toggle");
+    check(immediateMove() == 60, "off again: the mouse is untouched", 0);
+}
+
+void testAutoClick() {
+    app("toggle");
+    Hand hand{32};
+    hand.reach(placeTarget(0.3, 0.3));
+    hand.rest(3);
+    check(board->presses == 0, "auto-click is off by default, clicks", board->presses);
+
+    app("auto-click");
+    hand.next = seconds();
+    check(app("status").contains("auto-click 2 s"), "it switches on at 2 s");
+    hand.next = seconds();
+    hand.rest(3);
+    check(board->presses == 0, "switching it on does not click, clicks", board->presses);
+
+    hand.reach(placeTarget(0.6, 0.5));
+    hand.rest(2.5);
+    check(board->hits == 1 && board->presses == 1, "a shaking hand rests on a target and clicks it, clicks", board->presses);
+    hand.rest(4);
+    check(board->presses == 1, "and only once, clicks", board->presses);
+
+    hand.reach(placeTarget(0.4, 0.6));
+    const int before = board->presses;
+    mouse::left(true);
+    hand.rest(0.1);
+    mouse::left(false);
+    hand.rest(3);
+    check(board->presses == before + 1, "pressing the button yourself is not doubled, clicks", board->presses - before);
+
+    app("auto-click");
+    hand.next = seconds();
+    hand.reach(placeTarget(0.6, 0.3));
+    hand.rest(3);
+    check(board->presses == 0, "it switches off, clicks", board->presses);
+}
+
+}  // namespace
+
+int main(int argc, char** argv) {
+    QApplication application(argc, argv);
+    if (argc < 3) return 2;
+    program = argv[1];
+    mouse::plugIn();
+    Board window;
+    board = &window;
+    // Above everything, but not a full-screen space, which Mac animates into.
+    window.setWindowFlags(Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint);
+    screen = QGuiApplication::primaryScreen()->availableGeometry();
+    window.setGeometry(screen);
+    window.show();
+    window.raise();
+    window.activateWindow();
+    wait(2);
+    screen = QRect(window.mapToGlobal(QPoint(0, 0)), window.size());
+
+    check(app("status").startsWith("Turn on"), "SteadyHand is running and off");
+    // Bring the cursor to a known place first: far into the corner, then back.
+    for (int i = 0; i < 40; i++) mouse::move(-100, -100), wait(0.01);
+    for (int i = 0; i < 40; i++) mouse::move(10, 8), wait(0.01);
+    check(immediateMove() == 60, "off: the mouse is untouched", 0);
+
+    if (QString(argv[2]) == "auto") testAutoClick();
+    else testSteadying(qEnvironmentVariableIsEmpty("WAYLAND_DISPLAY"));
+
+    if (!app("status").startsWith("Turn off")) app("toggle");
+    app("quit");
+    wait(1);
+    check(immediateMove() == 60, "quitting makes the mouse normal again", 0);
+    check(app("status") == "SteadyHand is not running", "and it is gone");
+    std::printf(failures ? "%d FAILED\n" : "all passed\n", failures);
+    return failures != 0;
+}

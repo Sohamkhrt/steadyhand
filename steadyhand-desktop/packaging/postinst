@@ -1,0 +1,8 @@
+#!/bin/sh
+# Applies the new permission to mice that are already plugged in.
+set -e
+if [ "$1" = configure ] && [ -d /run/udev ]; then
+    modprobe uinput || true
+    udevadm control --reload || true
+    udevadm trigger --action=change --subsystem-match=input --subsystem-match=misc || true
+fi

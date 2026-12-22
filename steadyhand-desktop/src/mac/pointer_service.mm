@@ -1,0 +1,391 @@
+#include "../pointer_service.h"
+
+#import <ApplicationServices/ApplicationServices.h>
+#import <Foundation/Foundation.h>
+
+#include <algorithm>
+#include <atomic>
+#include <chrono>
+#include <cmath>
+#include <thread>
+#include <vector>
+
+using steady::Point;
+using steady::Rect;
+
+namespace {
+
+/** Marks the events we post, so that we can tell them from the hand's. */
+constexpr int64_t kOurs = 0x57EAD1;
+constexpr double kPublishEveryS = 1 / 30.0;
+/** How often to check permission and the screens, s. */
+constexpr double kCheckEveryS = 1;
+/** The cursor is "somewhere else" beyond this distance; smaller differences are rounding. */
+constexpr double kElsewherePx = 1.5;
+
+double now() {
+    return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+
+Point toPoint(CGPoint p) { return {p.x, p.y}; }
+CGPoint toCG(Point p) { return CGPointMake(p.x, p.y); }
+
+Point systemCursor() {
+    const CGEventRef e = CGEventCreate(nullptr);
+    const Point p = toPoint(CGEventGetLocation(e));
+    CFRelease(e);
+    return p;
+}
+
+constexpr CGEventMask kMouseEvents =
+    CGEventMaskBit(kCGEventMouseMoved) | CGEventMaskBit(kCGEventLeftMouseDragged) | CGEventMaskBit(kCGEventRightMouseDragged) |
+    CGEventMaskBit(kCGEventOtherMouseDragged) | CGEventMaskBit(kCGEventLeftMouseDown) | CGEventMaskBit(kCGEventLeftMouseUp) |
+    CGEventMaskBit(kCGEventRightMouseDown) | CGEventMaskBit(kCGEventRightMouseUp) | CGEventMaskBit(kCGEventOtherMouseDown) |
+    CGEventMaskBit(kCGEventOtherMouseUp) | CGEventMaskBit(kCGEventScrollWheel);
+
+/**
+ * AXIsProcessTrusted can keep saying yes after SteadyHand is removed from the list in System
+ * Settings, so also try to make an event tap, which the system then refuses.
+ */
+bool mayControlMouse() {
+    if (!AXIsProcessTrusted()) return false;
+    const auto pass = [](CGEventTapProxy, CGEventType, CGEventRef e, void*) { return e; };
+    const CFMachPortRef tap = CGEventTapCreate(kCGSessionEventTap, kCGTailAppendEventTap, kCGEventTapOptionDefault,
+                                               CGEventMaskBit(kCGEventOtherMouseDown), pass, nullptr);
+    if (!tap) return false;
+    CFMachPortInvalidate(tap);
+    CFRelease(tap);
+    return true;
+}
+
+}  // namespace
+
+/**
+ * An event tap sees each mouse movement first and removes it, and the steadied movement is
+ * posted in its place, so programs get ordinary mouse events. Trackpads are steadied too.
+ */
+class PointerService::Worker {
+public:
+    Worker() {
+        thread_ = std::thread([this] { run(); });
+        started_.wait(false);
+    }
+
+    ~Worker() {
+        quit_ = true;
+        signal();
+        thread_.join();
+    }
+
+    void apply(const PointerSettings& settings) {
+        {
+            std::lock_guard lock(mutex_);
+            requested_ = settings;
+        }
+        signal();
+    }
+
+    PointerStatus status() {
+        std::lock_guard lock(mutex_);
+        return status_;
+    }
+
+private:
+    void signal() {
+        CFRunLoopSourceSignal(wakeUp_);
+        CFRunLoopWakeUp(loop_);
+    }
+
+    template <void (Worker::*method)()>
+    CFRunLoopTimerRef addTimer(double interval) {
+        CFRunLoopTimerContext context{0, this, nullptr, nullptr, nullptr};
+        const CFRunLoopTimerRef timer = CFRunLoopTimerCreate(
+            nullptr, CFAbsoluteTimeGetCurrent() + interval, interval, 0, 0,
+            [](CFRunLoopTimerRef, void* self) { (static_cast<Worker*>(self)->*method)(); }, &context);
+        CFRunLoopAddTimer(loop_, timer, kCFRunLoopCommonModes);
+        return timer;
+    }
+
+    void run() {
+        @autoreleasepool {
+            pthread_set_qos_class_self_np(QOS_CLASS_USER_INTERACTIVE, 0);
+            loop_ = CFRunLoopGetCurrent();
+            CFRunLoopSourceContext context{};
+            context.info = this;
+            context.perform = [](void* self) { static_cast<Worker*>(self)->configure(); };
+            wakeUp_ = CFRunLoopSourceCreate(nullptr, 0, &context);
+            CFRunLoopAddSource(loop_, wakeUp_, kCFRunLoopCommonModes);
+            clock_ = addTimer<&Worker::tick>(1e9);  // set by schedule()
+            const CFRunLoopTimerRef checks = addTimer<&Worker::check>(kCheckEveryS);
+            source_ = CGEventSourceCreate(kCGEventSourceStateHIDSystemState);
+            // Otherwise the system ignores the real mouse for a moment after each event we post.
+            CGEventSourceSetLocalEventsSuppressionInterval(source_, 0);
+            check();
+            started_ = true;
+            started_.notify_all();
+
+            while (!quit_) CFRunLoopRunInMode(kCFRunLoopDefaultMode, 1e9, true);
+
+            setTap(false);
+            for (CFRunLoopTimerRef t : {clock_, checks}) {
+                CFRunLoopTimerInvalidate(t);
+                CFRelease(t);
+            }
+            CFRunLoopSourceInvalidate(wakeUp_);
+            CFRelease(wakeUp_);
+            CFRelease(source_);
+        }
+    }
+
+    void configure() {
+        {
+            std::lock_guard lock(mutex_);
+            settings_ = requested_;
+        }
+        apply();
+    }
+
+    /** Makes the event tap match the settings and permission. */
+    void apply() {
+        const bool wanted = settings_.active() && allowed_;
+        if (wanted && !tap_) {
+            lastEvent_ = lastHardware_ = systemCursor();
+            awaited_ = 0;
+        }
+        session_.configure(wanted ? settings_ : PointerSettings{}, systemCursor(), now());
+        if (wanted != (tap_ != nullptr)) setTap(wanted);
+        schedule();
+        publish();
+    }
+
+    /**
+     * Runs every second. If permission is taken away while an event tap is active, macOS can stop
+     * delivering all mouse and keyboard input, so the tap must go at once.
+     */
+    void check() {
+        updateScreens();
+        const bool allowed = mayControlMouse();
+        if (allowed == allowed_ && checked_) return;
+        checked_ = true;
+        allowed_ = allowed;
+        apply();
+    }
+
+    void setTap(bool on) {
+        if (tap_) {
+            CGEventTapEnable(tap_, false);
+            CFMachPortInvalidate(tap_);
+            CFRelease(tap_);
+            tap_ = nullptr;
+        }
+        failed_ = false;
+        if (!on) return;
+        tap_ = CGEventTapCreate(kCGHIDEventTap, kCGHeadInsertEventTap, kCGEventTapOptionDefault, kMouseEvents, onEvent, this);
+        failed_ = !tap_;
+        if (!tap_) return;
+        const CFRunLoopSourceRef source = CFMachPortCreateRunLoopSource(nullptr, tap_, 0);
+        CFRunLoopAddSource(loop_, source, kCFRunLoopCommonModes);
+        CFRelease(source);
+    }
+
+    static CGEventRef onEvent(CGEventTapProxy, CGEventType type, CGEventRef event, void* self) {
+        return static_cast<Worker*>(self)->handle(type, event);
+    }
+
+    /** Returns the event to let it through, or null to remove it. */
+    CGEventRef handle(CGEventType type, CGEventRef event) {
+        if (type == kCGEventTapDisabledByTimeout || type == kCGEventTapDisabledByUserInput) {
+            if (tap_ && mayControlMouse()) CGEventTapEnable(tap_, true);
+            return event;
+        }
+        const Point at = toPoint(CGEventGetLocation(event));
+        if (CGEventGetIntegerValueField(event, kCGEventSourceUserData) == kOurs) {
+            lastEvent_ = at;
+            if (awaited_ > 0) awaited_--;
+            return event;
+        }
+        switch (type) {
+            case kCGEventMouseMoved:
+            case kCGEventLeftMouseDragged:
+            case kCGEventRightMouseDragged:
+            case kCGEventOtherMouseDragged: {
+                const Point hand = handMovement(event, at);
+                lastEvent_ = lastHardware_ = at;
+                // Pens point at a place instead of moving by an amount. Games hide the cursor
+                // and read the mouse directly. Leave both alone.
+                if (isPen(event) || !cursorVisible()) {
+                    session_.cursorMovedTo(at);
+                    return event;
+                }
+                session_.move(hand.x, hand.y, now());
+                schedule();
+                return nullptr;
+            }
+            case kCGEventLeftMouseDown:
+            case kCGEventRightMouseDown:
+            case kCGEventOtherMouseDown:
+                button_ = CGMouseButton(CGEventGetIntegerValueField(event, kCGMouseEventButtonNumber));
+                buttonsDown_++;
+                session_.press(now());
+                schedule();
+                return atCursor(event);
+            case kCGEventLeftMouseUp:
+            case kCGEventRightMouseUp:
+            case kCGEventOtherMouseUp:
+                buttonsDown_ = std::max(0, buttonsDown_ - 1);
+                session_.release();
+                return atCursor(event);
+            case kCGEventScrollWheel:
+                session_.scroll();
+                return event;
+            default:
+                return event;
+        }
+    }
+
+    /**
+     * How far the hand moved. The system counts movement from the last event of any kind, so its
+     * own difference includes our jumps; the location does not. At a screen edge the location
+     * stops but the difference goes on, and a tremor must not lose half of each swing there.
+     */
+    Point handMovement(CGEventRef event, Point at) const {
+        const auto axis = [&](CGEventField field, double location, double last, double lastHardware) {
+            const double byLocation = location - last;
+            const double byDifference = CGEventGetDoubleValueField(event, field) - (last - lastHardware);
+            return std::abs(byLocation - byDifference) < 2 ? byLocation : byDifference;
+        };
+        return {axis(kCGMouseEventDeltaX, at.x, lastEvent_.x, lastHardware_.x),
+                axis(kCGMouseEventDeltaY, at.y, lastEvent_.y, lastHardware_.y)};
+    }
+
+    /** Clicks happen where the steadied cursor is, not where the hand is. */
+    CGEventRef atCursor(CGEventRef event) {
+        CGEventSetLocation(event, toCG(session_.cursor()));
+        return event;
+    }
+
+    static bool isPen(CGEventRef event) {
+        const int64_t subtype = CGEventGetIntegerValueField(event, kCGMouseEventSubtype);
+        return subtype == kCGEventMouseSubtypeTabletPoint || subtype == kCGEventMouseSubtypeTabletProximity;
+    }
+
+    static bool cursorVisible() {
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+        return CGCursorIsVisible();  // deprecated without a replacement
+#pragma clang diagnostic pop
+    }
+
+    void tick() {
+        if (!tap_) return;
+        adoptCursor();
+        const Point before = session_.cursor();
+        const auto step = session_.advance(now());
+        if (step) {
+            const Point to = step->cursor;
+            if ((to.x != before.x || to.y != before.y) && cursorVisible()) post(movementType(), to, to.x - before.x, to.y - before.y);
+            if (step->click && cursorVisible()) {
+                post(kCGEventLeftMouseDown, to);
+                post(kCGEventLeftMouseUp, to);
+            }
+        }
+        schedule();
+        if (now() - publishedAt_ >= kPublishEveryS) publish();
+    }
+
+    CGEventType movementType() const {
+        if (buttonsDown_ == 0) return kCGEventMouseMoved;
+        if (button_ == kCGMouseButtonLeft) return kCGEventLeftMouseDragged;
+        return button_ == kCGMouseButtonRight ? kCGEventRightMouseDragged : kCGEventOtherMouseDragged;
+    }
+
+    void post(CGEventType type, Point at, double dx = 0, double dy = 0) {
+        const bool click = type == kCGEventLeftMouseDown || type == kCGEventLeftMouseUp;
+        const CGEventRef e = CGEventCreateMouseEvent(source_, type, toCG(at), click ? kCGMouseButtonLeft : button_);
+        CGEventSetIntegerValueField(e, kCGEventSourceUserData, kOurs);
+        if (click) CGEventSetIntegerValueField(e, kCGMouseEventClickState, 1);
+        CGEventSetDoubleValueField(e, kCGMouseEventDeltaX, dx);
+        CGEventSetDoubleValueField(e, kCGMouseEventDeltaY, dy);
+        CGEventPost(kCGHIDEventTap, e);
+        CFRelease(e);
+        awaited_++;
+    }
+
+    /** Follows the cursor if another program moved it. */
+    void adoptCursor() {
+        if (awaited_ > 0) return;  // our own movement is still on its way
+        const Point actual = systemCursor();
+        if (std::hypot(actual.x - session_.cursor().x, actual.y - session_.cursor().y) < kElsewherePx) return;
+        session_.cursorMovedTo(actual);
+        lastEvent_ = actual;
+    }
+
+    /** At rest the clock slows down, but keeps looking for programs that move the cursor. */
+    void schedule() {
+        const double wait = tap_ ? std::max(0.0, session_.nextDue().value_or(now() + 0.2) - now()) : 1e9;
+        CFRunLoopTimerSetNextFireDate(clock_, CFAbsoluteTimeGetCurrent() + wait);
+    }
+
+    void updateScreens() {
+        CGDirectDisplayID ids[16];
+        uint32_t count = 0;
+        CGGetActiveDisplayList(16, ids, &count);
+        screens_.clear();
+        for (uint32_t i = 0; i < count; i++) {
+            const CGRect r = CGDisplayBounds(ids[i]);
+            screens_.push_back({CGRectGetMinX(r), CGRectGetMinY(r), CGRectGetMaxX(r), CGRectGetMaxY(r)});
+        }
+    }
+
+    Rect screenAt(Point p) const {
+        Rect nearest{-1e9, -1e9, 1e9, 1e9};
+        double best = INFINITY;
+        for (const Rect& r : screens_) {
+            const double d = std::hypot(p.x - std::clamp(p.x, r.left, r.right - 1), p.y - std::clamp(p.y, r.top, r.bottom - 1));
+            if (d < best) {
+                best = d;
+                nearest = r;
+            }
+        }
+        return nearest;
+    }
+
+    void publish() {
+        publishedAt_ = now();
+        std::lock_guard lock(mutex_);
+        static_cast<SessionStatus&>(status_) = session_.status();
+        status_.state = !allowed_ ? PointerStatus::State::NeedsAccess
+                        : failed_ ? PointerStatus::State::Failed
+                                  : PointerStatus::State::Ready;
+    }
+
+    // Shared with the window's thread, guarded by mutex_.
+    std::mutex mutex_;
+    PointerSettings requested_;
+    PointerStatus status_;
+    std::atomic<bool> quit_ = false, started_ = false;
+
+    // Used only on the pointer thread, apart from signal().
+    CFRunLoopRef loop_ = nullptr;
+    CFRunLoopSourceRef wakeUp_ = nullptr;
+    CFRunLoopTimerRef clock_ = nullptr;
+    CGEventSourceRef source_ = nullptr;
+    CFMachPortRef tap_ = nullptr;
+    PointerSettings settings_;
+    std::vector<Rect> screens_;
+    Session session_{[this](Point p) { return screenAt(p); }};
+    bool allowed_ = false, checked_ = false, failed_ = false;
+    /** Where the last event of any kind, and the last one from the hand, happened. */
+    Point lastEvent_, lastHardware_;
+    /** Events we posted that have not come past the tap yet. */
+    int awaited_ = 0;
+    int buttonsDown_ = 0;
+    CGMouseButton button_ = kCGMouseButtonLeft;
+    double publishedAt_ = 0;
+    std::thread thread_;
+};
+
+PointerService::PointerService() : worker_(std::make_unique<Worker>()) {}
+PointerService::~PointerService() = default;
+void PointerService::apply(const PointerSettings& settings) { worker_->apply(settings); }
+PointerStatus PointerService::status() { return worker_->status(); }

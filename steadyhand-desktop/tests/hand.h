@@ -1,0 +1,8 @@
+#pragma once
+
+/** A mouse as the system sees it: below the event tap on Mac, a kernel device on Linux. */
+namespace mouse {
+void plugIn();
+void move(int dx, int dy);
+void left(bool down);
+}  // namespace mouse

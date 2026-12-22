@@ -1,0 +1,7 @@
+build/
+installed/
+*.dmg
+*.deb
+*.AppImage
+*.tar
+window.png
