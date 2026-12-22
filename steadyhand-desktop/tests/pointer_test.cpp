@@ -3,6 +3,7 @@
  * system's own mouse input, below SteadyHand, and clicks small targets in a real window.
  *
  * Usage: pointer_test <SteadyHand program> steady|auto
+ *        pointer_test <SteadyHand program> plug    only plugs in a mouse, for 15 seconds
  * SteadyHand must be running and off. The desktop's mouse acceleration must be off.
  * Exit code 3 means that a check failed, but the machine stalled so long that it played a
  * different hand than intended, so the run says nothing.
@@ -258,11 +259,11 @@ void testAutoClick() {
 
 /** The system must take the mouse back by itself if the app dies while steadying. */
 void testCrash() {
-    QProcess::startDetached(program, {"--toggle"});
+    QProcess::startDetached(program, {});
     wait(4);
     const QString status = app("status");
     std::printf("      %s\n", qPrintable(status));
-    check(status.startsWith("Turn off"), "it starts again and turns on");
+    check(status.startsWith("Turn off"), "it starts again, still on");
     slide(-20);
     QProcess::execute("pkill", {"-9", "-i", "-x", "steadyhand"});
     wait(1);
@@ -278,6 +279,10 @@ int main(int argc, char** argv) {
     if (argc < 3) return 2;
     program = argv[1];
     mouse::plugIn();
+    if (QString(argv[2]) == "plug") {
+        wait(15);
+        return 0;
+    }
     Board window;
     board = &window;
     // Above everything, but not a full-screen space, which Mac animates into.

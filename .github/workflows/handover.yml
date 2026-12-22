@@ -1,0 +1,16 @@
+name: Handover
+on:
+  workflow_run: {workflows: [Mac and Linux apps], types: [completed]}
+  push: {branches: [mac-linux], paths: ['.github/handover']}
+permissions: {contents: write, actions: read}
+jobs:
+  handover:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - env: {GH_TOKEN: '${{ github.token }}'}
+        run: |
+          gh run download $(cat .github/handover) -D files; find files -type f
+          for d in files/screens-*; do for f in $d/*; do mv "$f" "$d/$(basename $d)-$(basename $f)"; done; done
+          gh release delete handover -y || true
+          gh release create handover --draft --title handover --notes x $(find files -type f ! -name '*.tar')

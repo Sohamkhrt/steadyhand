@@ -36,6 +36,8 @@ export QT_PLUGIN_PATH=$PWD/installed/SteadyHand.app/Contents/PlugIns
 for attempt in 1 2 3; do
     "$app" &
     sleep 4
+    if "$app" --status | grep -q '^Turn off'; then "$app" --toggle; fi  # left on by the last attempt
+    if ! "$app" --status | grep -q 'auto-click Off'; then "$app" --auto-click; fi
     result=0
     build/pointer_test "$app" "$1" || result=$?
     [ $result = 3 ] || break
