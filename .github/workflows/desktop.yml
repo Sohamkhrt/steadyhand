@@ -106,10 +106,12 @@ jobs:
           # this can check that the rule is in place, but not that it opens the mouse.
           if [ ${{ matrix.package }} = AppImage ]; then
             printf '#!/bin/sh\nexec sudo "$@"\n' | sudo tee /usr/local/bin/pkexec >/dev/null; sudo chmod +x /usr/local/bin/pkexec
-            QT_QPA_PLATFORM=offscreen ./steadyhand-linux-x86_64.AppImage & sleep 3
-            QT_QPA_PLATFORM=offscreen ./steadyhand-linux-x86_64.AppImage --status | grep '^Allow access'
-            QT_QPA_PLATFORM=offscreen ./steadyhand-linux-x86_64.AppImage --toggle; sleep 4
-            QT_QPA_PLATFORM=offscreen ./steadyhand-linux-x86_64.AppImage --quit
+            Xvfb :8 >/dev/null 2>&1 & export DISPLAY=:8; sleep 2
+            app=./steadyhand-linux-x86_64.AppImage
+            $app & sleep 3
+            $app --status | grep '^Allow access'
+            $app --toggle; sleep 4
+            $app --quit
             cmp /etc/udev/rules.d/70-steadyhand.rules packaging/70-steadyhand.rules
           fi
           udevadm info /dev/uinput | grep -q ':uaccess:'

@@ -82,7 +82,10 @@ void Window::build() {
     toggle_ = new QPushButton;
     toggle_->setObjectName("toggle");
     toggle_->setCheckable(true);
-    connect(toggle_, &QPushButton::clicked, this, [this] { toggle(); });
+    // Screen readers and switch controls toggle a button without clicking it, so listen for that.
+    connect(toggle_, &QPushButton::toggled, this, [this](bool on) {
+        if (on != (allowed_ && settings_.steadying)) toggle();
+    });
     first->addWidget(toggle_);
     column->addSpacing(12);
 
@@ -131,7 +134,9 @@ void Window::build() {
     for (const char* t : kAutoClickLabels) times << t;
     auto_ = choices(autoClick, times, "auto", "Auto-click");
     auto_->button(settings_.autoClick ? autoChoice_ : 0)->setChecked(true);
-    connect(auto_, &QButtonGroup::idClicked, this, [this](int i) { setAutoClick(i); });
+    connect(auto_, &QButtonGroup::idToggled, this, [this](int i, bool on) {
+        if (on && settings_.autoClick != kAutoClickTimes[i]) setAutoClick(i);
+    });
     autoClick->addWidget(label(platform::cursorPositionKnown() ? "Rest the pointer. A ring fills, then it clicks."
                                                                : "Rest the pointer for this long, and it clicks.", true));
 
@@ -141,7 +146,9 @@ void Window::build() {
     for (const auto& p : steady::kTremorPresets) presets << QString::fromWCharArray(p.label);
     practice_ = choices(practice, presets, "practice", "Practice tremor");
     practice_->button(0)->setChecked(true);
-    connect(practice_, &QButtonGroup::idClicked, this, [this](int i) { setPractice(i); });
+    connect(practice_, &QButtonGroup::idToggled, this, [this](int i, bool on) {
+        if (on && settings_.practice != i) setPractice(i);
+    });
     practice->addWidget(label("Adds a shake, to try it with a steady hand.", true));
 
     using S = platform::Shortcuts;

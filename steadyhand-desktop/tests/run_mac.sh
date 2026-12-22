@@ -21,9 +21,10 @@ press 1
 press 8
 "$app" --status
 "$app" --status | grep -q '^Turn off; auto-click 2 s' || { echo "FAIL  Control+Option+S and C"; exit 1; }
-choose 'Practice tremor: Severe' || osascript -e 'tell application "System Events" to tell process "SteadyHand" to get {role, title, description} of every UI element of window 1' || true
-sleep 4
+choose 'Practice tremor: Severe' >/dev/null
+sleep 5
 "$app" --status
+"$app" --status | grep -q 'Hz tremor; .* removed' || { echo "FAIL  practice tremor through accessibility"; exit 1; }
 screencapture -x mac-window.png || true
 press 1
 press 8
