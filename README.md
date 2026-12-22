@@ -1,42 +1,144 @@
+<div align="center">
+
+<img src="docs/images/logo.svg" width="150" alt="">
+
 # SteadyHand
 
-A cursor that cancels hand tremor in real time, and measures the tremor it removes. For people with Parkinson's disease and essential tremor. Everything runs on the user's own device: no server, no account, no API keys.
+**A steady pointer for a hand that shakes.**
 
-**[Website and downloads](https://sohamkhrt.github.io/steadyhand/)** · **[Open the web app](https://sohamkhrt.github.io/steadyhand/app/)**
+SteadyHand takes hand tremor out of the mouse pointer in real time, and measures the tremor it removes.<br>
+Built for people with Parkinson's disease and essential tremor.
 
-![The SteadyHand Windows app](steadyhand-windows/screenshot.png)
+[![Website](https://img.shields.io/badge/website-live-45e0c4?style=flat-square&labelColor=1c2329)](https://sohamkhrt.github.io/steadyhand/)
+[![Site deploy](https://img.shields.io/github/actions/workflow/status/Sohamkhrt/steadyhand/deploy-site.yml?style=flat-square&label=site%20deploy&labelColor=1c2329)](https://github.com/Sohamkhrt/steadyhand/actions/workflows/deploy-site.yml)
+![TypeScript](https://img.shields.io/badge/TypeScript-web%20%2B%20extension-3178c6?style=flat-square&labelColor=1c2329)
+![C++20](https://img.shields.io/badge/C%2B%2B20-Windows-ff9d42?style=flat-square&labelColor=1c2329)
 
-## What is here
+[**Try the web app**](https://sohamkhrt.github.io/steadyhand/app/) &nbsp;·&nbsp;
+[**Website**](https://sohamkhrt.github.io/steadyhand/) &nbsp;·&nbsp;
+[**Download for Windows**](https://sohamkhrt.github.io/steadyhand/downloads/steadyhand-windows.zip) &nbsp;·&nbsp;
+[**Download the extension**](https://sohamkhrt.github.io/steadyhand/downloads/steadyhand-extension.zip)
 
-| Folder | What it is |
-| --- | --- |
-| [`steadyhand`](steadyhand) | Web app: raw and steadied cursors side by side, a spiral test, live tremor measurement and a printable report |
-| [`steadyhand-extension`](steadyhand-extension) | Browser extension: steadies the pointer on web pages in Chrome, Edge and other Chromium browsers |
-| [`steadyhand-windows`](steadyhand-windows) | Windows app: steadies the pointer across the whole PC, with optional auto-click |
-| [`steadyhand-site`](steadyhand-site) | Landing page, with the downloads and install guide |
+<img src="docs/images/demo.gif" width="960" alt="Two panels driven by the same hand. On the left the orange raw cursor shakes around small buttons and scribbles over a line. On the right the green steadied cursor moves smoothly and traces the line cleanly.">
 
-Each folder has its own README with the design, limits and tests.
+<sub>Recorded in the web app with a scripted hand and a simulated 5 Hz tremor. Both cursors get the same input.</sub>
 
-## Try it
+</div>
 
-**Web app** (needs [Node.js](https://nodejs.org)):
+## Why
 
+A tremor can shake the pointer right off a small button, so clicking, dragging and choosing from menus become a matter of luck. SteadyHand separates the movement you meant from the shake, so the pointer goes where you were aiming. The shake is not thrown away: SteadyHand reports its frequency and size.
+
+Everything runs on your own device. There is no server and no account, and no pointer data leaves your computer.
+
+## Three ways to use it
+
+| | Works on | Best for |
+| --- | --- | --- |
+| **[Web app](steadyhand)** | Any modern browser | Seeing the effect, and measuring a tremor |
+| **[Browser extension](steadyhand-extension)** | Web pages in Chrome, Edge, Brave and other Chromium browsers | Steadier browsing |
+| **[Windows app](steadyhand-windows)** | The whole PC, on 64-bit Windows 10 and 11 | Everyday use in every program |
+
+<table>
+<tr>
+<td width="68%" valign="top">
+<img src="steadyhand-extension/store/screenshot-2-popup.png" alt="The extension on a pharmacy refill form. The steadied green pointer and an outline sit on the Send request button, and the popup reads 4.9 Hz tremor, 97% removed.">
+<p><b>Browser extension.</b> Outlines the control you are aiming at, and sends the click there even when the real pointer has shaken off it.</p>
+</td>
+<td width="32%" valign="top">
+<img src="steadyhand-windows/screenshot.png" alt="The Windows app window, with a live trace, a steadiness slider, auto-click times and practice tremors.">
+<p><b>Windows app.</b> Optional auto-click: rest the pointer and it clicks for you.</p>
+</td>
+</tr>
+</table>
+
+## Measure a tremor
+
+Trace a spiral, a test clinicians also use to look at tremor. SteadyHand scores the raw and steadied paths against the ideal one and finds the tremor's frequency. The report can be printed, or exported as CSV or JSON.
+
+<img src="docs/images/spiral-test.png" alt="The spiral test. The raw orange trace wobbles around the spiral, and the steadied green trace follows it. A chart shows a peak at 5.2 Hz, with 98% of the tremor suppressed.">
+
+<details>
+<summary><b>See the printable report</b></summary>
+<br>
+<img src="docs/images/report.png" width="760" alt="The spiral tremor report, with the dominant frequency, tremor size, suppression, spiral picture, spectrum and a table of scores.">
+</details>
+
+## How it works
+
+```mermaid
+flowchart LR
+    A[Pointer input] --> B[Resample<br>to 120 Hz]
+    B --> C[Adaptive<br>Kalman filter]
+    C --> D[Notch]
+    D --> E[Low-pass]
+    E --> F([Steadied pointer])
+    B --> G[Raw minus<br>steadied]
+    E --> G
+    G --> H[FFT]
+    H --> I([Frequency and size])
+    H -. retunes .-> C
+    H -. retunes .-> D
 ```
-cd steadyhand
+
+1. **Two motions, modelled separately.** The Kalman filter tracks the intended movement and the tremor as separate states, so it can remove a 5 Hz shake with less delay than a low-pass filter alone.
+2. **It tunes itself.** An FFT of the removed signal finds the tremor's frequency, then retunes the Kalman filter and the notch as it changes.
+3. **It backs off.** With no tremor present, the notch and low-pass fade out and the pointer is nearly direct.
+
+The web app and extension share the same TypeScript filter. The Windows app is a C++ port that matches it to within 0.000001 in tests. The full design is in the [web app README](steadyhand/README.md#how-it-works).
+
+## Results
+
+Simulated tremor at the default Steadiness, compared with the true, tremor-free hand path. Reproduce them with `npm test` in `steadyhand`.
+
+| Tremor | Hand path | Measured | Suppressed | Lag |
+| --- | --- | ---: | ---: | ---: |
+| Parkinsonian, 5 Hz, 32 px | Spiral | 4.99 Hz | **98%** | 75 ms |
+| | Quick reaches | 4.99 Hz | **98%** | 83 ms |
+| Essential, 8 Hz, 22 px | Spiral | 7.98 Hz | **99%** | 58 ms |
+| | Quick reaches | 7.98 Hz | **99%** | 58 ms |
+| Severe action, 6.5 Hz, 48 px | Spiral | 6.49 Hz | **99%** | 67 ms |
+| | Quick reaches | 6.49 Hz | **99%** | 75 ms |
+
+In a scripted run of the Windows app, a shaking hand hit 3 of 8 small targets without SteadyHand and 8 of 8 with it.
+
+> [!IMPORTANT]
+> All results come from **simulated** tremor, which is more regular than a real hand. SteadyHand has not yet been tested with people who have a tremor, and the Windows app has been tested under Wine, not on a real Windows PC. It is an assistive tool, not a medical device or a diagnosis.
+
+## Get started
+
+**Web app.** [Open it](https://sohamkhrt.github.io/steadyhand/app/). There is nothing to install.
+
+**Windows app**
+
+1. Download and unzip [`steadyhand-windows.zip`](https://sohamkhrt.github.io/steadyhand/downloads/steadyhand-windows.zip).
+2. Open `SteadyHand.exe`. It is not code-signed, so Windows warns first: choose **More info**, then **Run anyway**.
+3. Press **Turn on**. <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>S</kbd> switches it on or off, and <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Q</kbd> quits.
+
+**Browser extension**
+
+1. Download and unzip [`steadyhand-extension.zip`](https://sohamkhrt.github.io/steadyhand/downloads/steadyhand-extension.zip).
+2. Open `chrome://extensions` and turn on **Developer mode**.
+3. Choose **Load unpacked** and pick the unzipped folder.
+
+No tremor? Each version has a practice tremor, so you can feel the difference with a steady hand.
+
+## Build from source
+
+You need [Node.js](https://nodejs.org) for the web app, extension and site, and MinGW-w64 on Linux for the Windows app.
+
+```bash
+git clone https://github.com/Sohamkhrt/steadyhand.git
+cd steadyhand/steadyhand
 npm install
 npm run dev
 ```
 
-**Windows app:** download [`steadyhand-windows.zip`](steadyhand-site/public/downloads/steadyhand-windows.zip), unzip it and open `SteadyHand.exe`. It is not code-signed, so Windows shows a warning first.
+| Folder | Build | Test |
+| --- | --- | --- |
+| [`steadyhand`](steadyhand) | `npm run build` | `npm test` |
+| [`steadyhand-extension`](steadyhand-extension) | `npm run build` | `npm test` |
+| [`steadyhand-windows`](steadyhand-windows) | `./build.sh` | `tests/run.sh` |
+| [`steadyhand-site`](steadyhand-site) | `npm run build` | |
 
-**Extension:** download [`steadyhand-extension.zip`](steadyhand-site/public/downloads/steadyhand-extension.zip), unzip it, open `chrome://extensions`, turn on Developer mode, choose **Load unpacked** and pick the unzipped folder.
-
-## How it works
-
-Pointer movement is resampled to 120 Hz and passed through an adaptive Kalman filter that models the intended movement and the tremor as separate states, then a notch and a low-pass filter. What the filter removes is the tremor. An FFT of that signal finds its frequency and size, and retunes the filter as the tremor changes. All versions use the same filter.
-
-## Limits
-
-- Tested with simulated tremor, which is more regular than a real hand. Not yet tested with people who have a tremor.
-- The Windows app has been tested under Wine, not yet on a real Windows PC.
-- SteadyHand is an assistive tool, not a medical device or a diagnosis.
+Each folder's README covers its design, limits and files.
