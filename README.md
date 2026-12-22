@@ -67,18 +67,12 @@ Trace a spiral, a test clinicians also use to look at tremor. SteadyHand scores 
 ## How it works
 
 ```mermaid
-flowchart LR
-    A[Pointer input] --> B[Resample<br>to 120 Hz]
-    B --> C[Adaptive<br>Kalman filter]
-    C --> D[Notch]
-    D --> E[Low-pass]
-    E --> F([Steadied pointer])
-    B --> G[Raw minus<br>steadied]
-    E --> G
-    G --> H[FFT]
-    H --> I([Frequency and size])
-    H -. retunes .-> C
-    H -. retunes .-> D
+flowchart TB
+    A([Pointer input, resampled to 120 Hz]) --> B[Adaptive Kalman filter, notch, low-pass]
+    B --> C([Steadied pointer])
+    B -- what was removed --> D[FFT]
+    D --> E([Tremor frequency and size])
+    D -. retunes .-> B
 ```
 
 1. **Two motions, modelled separately.** The Kalman filter tracks the intended movement and the tremor as separate states, so it can remove a 5 Hz shake with less delay than a low-pass filter alone.
