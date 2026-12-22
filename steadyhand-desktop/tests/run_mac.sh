@@ -26,6 +26,13 @@ sleep 5
 "$app" --status
 "$app" --status | grep -q 'Hz tremor; .* removed' || { echo "FAIL  practice tremor through accessibility"; exit 1; }
 screencapture -x mac-window.png || true
+export DYLD_FRAMEWORK_PATH=$PWD/installed/SteadyHand.app/Contents/Frameworks QT_PLUGIN_PATH=$PWD/installed/SteadyHand.app/Contents/PlugIns
+echo "script while shaking"; press 8; "$app" --status
+echo "keyboard while shaking"; build/pointer_test "$app" shortcut 8; sleep 1; "$app" --status
+choose 'Practice tremor: Off' >/dev/null; sleep 1
+echo "script at rest"; press 8; "$app" --status
+echo "keyboard at rest"; build/pointer_test "$app" shortcut 8; sleep 1; "$app" --status
+exit 1
 press 1
 press 8
 "$app" --status

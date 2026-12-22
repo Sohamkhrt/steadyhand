@@ -3,6 +3,7 @@
  * system's own mouse input, below SteadyHand, and clicks small targets in a real window.
  *
  * Usage: pointer_test <SteadyHand program> steady|auto
+ *        pointer_test <SteadyHand program> shortcut <key code>    on a Mac: presses it with Control and Option
  *        pointer_test <SteadyHand program> plug    only plugs in a mouse, for 15 seconds
  * SteadyHand must be running and off. The desktop's mouse acceleration must be off.
  * Exit code 3 means that a check failed, but the machine stalled so long that it played a
@@ -265,7 +266,7 @@ void testCrash() {
     std::printf("      %s\n", qPrintable(status));
     check(status.startsWith("Turn off"), "it starts again, still on");
     slide(-20);
-    QProcess::execute("pkill", {"-9", "-i", "-x", "steadyhand"});
+    QProcess::execute("pkill", {"-9", "-i", "-x", "steadyhand|AppRun.*"}  /* its name inside the AppImage */);
     wait(1);
     check(app("status") == "SteadyHand is not running", "it is killed while steadying");
     slide(-20);
@@ -279,6 +280,12 @@ int main(int argc, char** argv) {
     if (argc < 3) return 2;
     program = argv[1];
     mouse::plugIn();
+#ifdef __APPLE__
+    if (QString(argv[2]) == "shortcut" && argc > 3) {
+        mouse::shortcut(atoi(argv[3]));
+        return 0;
+    }
+#endif
     if (QString(argv[2]) == "plug") {
         wait(15);
         return 0;
