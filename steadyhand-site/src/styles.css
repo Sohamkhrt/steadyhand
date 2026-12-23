@@ -709,6 +709,34 @@ code {
 
 .extension .steps {
   gap: 24px;
+  align-content: start;
+}
+
+.extension code {
+  white-space: nowrap;
+}
+
+.extension li p + p {
+  margin-top: 12px;
+}
+
+.extension .aside {
+  margin-top: 28px;
+}
+
+.downloads,
+.pair {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.pair .button {
+  flex: 1;
+}
+
+.arm {
+  margin-top: 16px;
 }
 
 /* Tests */
@@ -793,6 +821,14 @@ tbody th {
 
 .hits .fine {
   margin-top: 24px;
+}
+
+.desktop-results {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  gap: 24px clamp(40px, 6vw, 96px);
+  align-items: end;
+  margin-top: 64px;
 }
 
 /* Questions */
@@ -889,6 +925,7 @@ details p {
   .measure-grid,
   .extension,
   .tests-grid,
+  .desktop-results,
   .questions,
   .sheet-grid,
   .version {

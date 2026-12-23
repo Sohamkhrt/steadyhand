@@ -6,7 +6,7 @@
     <title>SteadyHand: a steady pointer for shaking hands</title>
     <meta
       name="description"
-      content="SteadyHand takes hand tremor out of your mouse pointer as you move, and measures the tremor it removes. For Windows, web pages, or right in your browser."
+      content="SteadyHand takes hand tremor out of your mouse pointer as you move, and measures the tremor it removes. For Windows, Mac, Linux and web pages."
     />
     <meta name="theme-color" content="#1c2329" />
     <meta property="og:type" content="website" />
@@ -50,7 +50,7 @@
             <a class="button primary" href="downloads/steadyhand-windows.zip" download>Download for Windows</a>
             <a class="button" href="app/index.html">Open the web app</a>
           </div>
-          <p class="fine">Windows 10 or 11, 64-bit, %WINDOWS_SIZE%. <a href="#windows">Read the install sheet</a> first.</p>
+          <p class="fine">Windows 10 or 11, 64-bit, %WINDOWS_SIZE%. <a href="#windows">Read the install sheet</a> first. Also for <a href="#mac">Mac</a> and <a href="#linux">Linux</a>.</p>
         </div>
 
         <div class="demo">
@@ -139,11 +139,19 @@
 
       <section class="versions" id="versions">
         <div class="wrap">
-          <h2>Three ways to use it</h2>
+          <h2>Four ways to use it</h2>
           <div class="version">
             <h3>Windows app</h3>
             <p>Steadies the real pointer everywhere: the desktop, your programs and every browser. It can also click for you when you rest the pointer. One file, with nothing to install.</p>
             <a class="button dark" href="#windows">See how to install</a>
+          </div>
+          <div class="version">
+            <h3>Mac and Linux app</h3>
+            <p>The same app and the same filter as on Windows, for every program on a Mac or a Linux PC. It has auto-click too.</p>
+            <div class="pair">
+              <a class="button dark" href="#mac">Mac</a>
+              <a class="button dark" href="#linux">Linux</a>
+            </div>
           </div>
           <div class="version">
             <h3>Browser extension</h3>
@@ -258,6 +266,79 @@
         </article>
       </section>
 
+      <section class="extension wrap" id="mac">
+        <div>
+          <h2>Install SteadyHand on a Mac</h2>
+          <p>For macOS 12 or later, on Apple silicon and Intel. It steadies the mouse and the trackpad.</p>
+          <a class="button" href="https://github.com/Sohamkhrt/steadyhand/releases/latest/download/steadyhand-mac.dmg">Download for Mac</a>
+          <dl class="keys">
+            <div><dt><kbd>Control</kbd> <kbd>Option</kbd> <kbd>S</kbd></dt><dd>Turn steadying on or off</dd></div>
+            <div><dt><kbd>Control</kbd> <kbd>Option</kbd> <kbd>C</kbd></dt><dd>Turn auto-click on or off</dd></div>
+            <div><dt><kbd>Control</kbd> <kbd>Option</kbd> <kbd>Q</kbd></dt><dd>Quit and get your normal pointer back</dd></div>
+          </dl>
+          <p class="aside">
+            Turn SteadyHand off before you ever take its permission away. Otherwise some versions of macOS can stop responding to the mouse.
+          </p>
+        </div>
+        <ol class="steps">
+          <li><p>Open <b>steadyhand-mac.dmg</b> and drag <b>SteadyHand</b> into <b>Applications</b>.</p></li>
+          <li>
+            <p>
+              Open SteadyHand. macOS will say it can’t check the app, because it isn’t signed with an Apple certificate. Close that
+              message, go to <b>System Settings &gt; Privacy &amp; Security</b>, scroll down and choose <b>Open Anyway</b>.
+            </p>
+          </li>
+          <li>
+            <p>
+              In SteadyHand, press <b>Allow access</b>. Then switch SteadyHand on in <b>Privacy &amp; Security &gt; Accessibility</b>, which
+              macOS requires for any app that moves the pointer.
+            </p>
+          </li>
+          <li><p>Press <b>Turn on</b> and move your mouse.</p></li>
+          <li><p>If pressing the button is hard, set <b>Auto-click</b> to 1, 1.5, 2 or 3 seconds. It starts off.</p></li>
+        </ol>
+      </section>
+
+      <section class="extension wrap" id="linux">
+        <div>
+          <h2>Install SteadyHand on Linux</h2>
+          <p>For 64-bit PCs. It steadies mice, trackballs and pointing sticks. Trackpads are left as they are.</p>
+          <div class="downloads">
+            <a class="button" href="https://github.com/Sohamkhrt/steadyhand/releases/latest/download/steadyhand-linux-x86_64.deb">Download the .deb</a>
+            <a class="button" href="https://github.com/Sohamkhrt/steadyhand/releases/latest/download/steadyhand-linux-x86_64.AppImage">Download the AppImage</a>
+          </div>
+          <p class="arm">
+            For an ARM computer, get the <a href="https://github.com/Sohamkhrt/steadyhand/releases/latest/download/steadyhand-linux-arm64.deb">ARM .deb</a> or
+            <a href="https://github.com/Sohamkhrt/steadyhand/releases/latest/download/steadyhand-linux-arm64.AppImage">ARM AppImage</a>.
+          </p>
+          <dl class="keys">
+            <div><dt><kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>S</kbd></dt><dd>Turn steadying on or off</dd></div>
+            <div><dt><kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>C</kbd></dt><dd>Turn auto-click on or off</dd></div>
+            <div><dt><kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>Q</kbd></dt><dd>Quit and get your normal pointer back</dd></div>
+          </dl>
+        </div>
+        <ol class="steps">
+          <li>
+            <p>
+              On Ubuntu 22.04, Debian 12, Linux Mint 21 or later, open the <b>.deb</b> file and install it, then open SteadyHand from your apps.
+            </p>
+            <p>
+              On Fedora, Arch, openSUSE and others, use the <b>AppImage</b>. Allow it to run in the file’s <b>Properties &gt; Permissions</b>, open it,
+              press <b>Allow access</b> once and enter your password.
+            </p>
+          </li>
+          <li><p>Press <b>Turn on</b> and move your mouse.</p></li>
+          <li><p>If pressing the button is hard, set <b>Auto-click</b> to 1, 1.5, 2 or 3 seconds. It starts off.</p></li>
+          <li>
+            <p>
+              On Wayland, which most new Linux desktops use, the shortcuts don’t work by themselves and auto-click shows no ring. In your
+              keyboard settings, add shortcuts for <code>steadyhand --toggle</code>, <code>steadyhand --auto-click</code> and
+              <code>steadyhand --quit</code>. With the AppImage, use its full path instead of <code>steadyhand</code>.
+            </p>
+          </li>
+        </ol>
+      </section>
+
       <section class="extension wrap" id="extension">
         <div>
           <h2>Add the browser extension</h2>
@@ -305,6 +386,25 @@
               <p class="fine">Scripted runs in Wine, a Windows-compatible layer on Linux. The app has not been tested on a Windows PC yet.</p>
             </div>
           </div>
+          <div class="desktop-results">
+            <table>
+              <caption>The Mac and Linux apps, clicking 28-pixel targets</caption>
+              <thead>
+                <tr><th scope="col">System</th><th scope="col">Hit without</th><th scope="col">Hit with</th><th scope="col">Removed</th></tr>
+              </thead>
+              <tbody>
+                <tr><th scope="row">Mac, Apple silicon</th><td>3 of 8</td><td>8 of 8</td><td>97–98%</td></tr>
+                <tr><th scope="row">Mac, Intel</th><td>3 of 8</td><td>7 of 8</td><td>60–74%</td></tr>
+                <tr><th scope="row">Ubuntu, X11</th><td>3 of 8</td><td>8 of 8</td><td>97–98%</td></tr>
+                <tr><th scope="row">Ubuntu, Wayland</th><td>3 of 8</td><td>8 of 8</td><td>87–89%</td></tr>
+              </tbody>
+            </table>
+            <p class="fine">
+              Scripted runs on GitHub’s test computers, with the finished downloads installed. Results vary a little between runs. The Intel
+              machine is slow and often stalls, and stalled Mac runs are repeated up to three times. Neither app has been tried with a
+              physical mouse or trackpad yet.
+            </p>
+          </div>
         </div>
       </section>
 
@@ -321,7 +421,7 @@
           </details>
           <details>
             <summary>Does it send my data anywhere?</summary>
-            <p>No. All three versions do their work on your computer. There is no account and no server, and your movements never leave the device.</p>
+            <p>No. Every version does its work on your computer. There is no account and no server, and your movements never leave the device.</p>
           </details>
           <details>
             <summary>Will the pointer feel slow?</summary>
@@ -331,7 +431,7 @@
             <summary>How is this different from SteadyMouse?</summary>
             <p>
               <a href="https://www.steadymouse.com/">SteadyMouse</a> is an established paid app that smooths the Windows pointer.
-              SteadyHand also measures the tremor’s speed and size, has a spiral test with a report, and works on web pages without Windows.
+              SteadyHand also measures the tremor’s speed and size, has a spiral test with a report, and also works on Mac, Linux and web pages.
             </p>
           </details>
           <details>
@@ -348,6 +448,8 @@
         <nav aria-label="Footer">
           <a href="app/index.html">Web app</a>
           <a href="downloads/steadyhand-windows.zip" download>Windows app</a>
+          <a href="#mac">Mac app</a>
+          <a href="#linux">Linux app</a>
           <a href="downloads/steadyhand-extension.zip" download>Browser extension</a>
           %SOURCE_LINK%
         </nav>
