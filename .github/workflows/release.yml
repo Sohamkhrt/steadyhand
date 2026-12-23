@@ -1,10 +1,12 @@
-# Publishes a release when a version tag such as v1.2.0 is pushed. The tag's message becomes the notes.
+# Publishes a release when release-notes.md changes on main. Its first line names the version.
+# It fails if that version is already out, so correct published notes on the releases page.
 # The Mac and Linux files are the ones that desktop.yml already built and tested on main.
 name: Release
 
 on:
   push:
-    tags: ['v*']
+    branches: ['main']
+    paths: ['.github/release-notes.md']
 
 permissions:
   contents: write
@@ -15,7 +17,6 @@ jobs:
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ github.token }}
-      TAG: ${{ github.ref_name }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {fetch-depth: 0}
@@ -32,11 +33,12 @@ jobs:
           [ "$(ls files | wc -l)" = 7 ]
       - name: Publish
         run: |
-          git fetch --force origin "refs/tags/$TAG:refs/tags/$TAG"
+          version=$(sed -n '1s/^# SteadyHand //p' .github/release-notes.md)
+          [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           {
-            git tag -l --format='%(contents:body)' "$TAG"
+            tail -n +3 .github/release-notes.md
             printf '\n### SHA-256\n\n```\n'
             (cd files && sha256sum *)
             echo '```'
           } > notes.md
-          gh release create "$TAG" files/* --verify-tag --latest --title "SteadyHand ${TAG#v}" --notes-file notes.md
+          gh release create "v$version" files/* --target "$GITHUB_SHA" --latest --title "SteadyHand $version" --notes-file notes.md
