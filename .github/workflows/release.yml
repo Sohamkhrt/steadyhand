@@ -1,0 +1,42 @@
+# Publishes a release when a version tag such as v1.2.0 is pushed. The tag's message becomes the notes.
+# The Mac and Linux files are the ones that desktop.yml already built and tested on main.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {fetch-depth: 0}
+      - name: Collect the files
+        run: |
+          read -r run commit < <(gh run list --workflow desktop.yml --branch main --status success --limit 1 --json databaseId,headSha --jq '.[0] | "\(.databaseId) \(.headSha)"')
+          echo "Using the builds of run $run, commit $commit"
+          # Stop if the app has changed since those builds were tested.
+          git diff --exit-code --stat "$commit" HEAD -- steadyhand-desktop steadyhand-windows/src
+          gh run download "$run" -D builds -n steadyhand-mac -n steadyhand-linux-x86_64 -n steadyhand-linux-arm64
+          mkdir files
+          mv builds/*/*.dmg builds/*/*.deb builds/*/*.AppImage files/
+          cp steadyhand-site/public/downloads/steadyhand-{windows,extension}.zip files/
+          [ "$(ls files | wc -l)" = 7 ]
+      - name: Publish
+        run: |
+          git fetch --force origin "refs/tags/$TAG:refs/tags/$TAG"
+          {
+            git tag -l --format='%(contents:body)' "$TAG"
+            printf '\n### SHA-256\n\n```\n'
+            (cd files && sha256sum *)
+            echo '```'
+          } > notes.md
+          gh release create "$TAG" files/* --verify-tag --latest --title "SteadyHand ${TAG#v}" --notes-file notes.md
